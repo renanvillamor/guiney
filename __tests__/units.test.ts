@@ -46,6 +46,13 @@ describe('display', () => {
     expect(displayUnit(999, 'g', 'metric')).toBe('g');
     expect(displayUnit(1000, 'g', 'metric')).toBe('kg');
     expect(displayUnit(2000, 'ml', 'metric')).toBe('l');
+    // Cups and spoons stay as written in metric too; real metric amounts stay metric.
+    const ml = (amount: number, unit: 'cup' | 'tbsp' | 'tsp') => toBase(amount, unit).quantity;
+    expect([ml(1, 'cup'), ml(1.5, 'cup'), ml(0.25, 'cup'), ml(2 / 3, 'cup'), ml(6, 'cup')].map((q) => displayUnit(q, 'ml', 'metric'))).toEqual(['cup', 'cup', 'cup', 'cup', 'cup']);
+    expect([ml(2, 'tbsp'), ml(1.5, 'tbsp'), ml(1, 'tsp'), ml(0.5, 'tsp'), ml(0.125, 'tsp')].map((q) => displayUnit(q, 'ml', 'metric'))).toEqual(['tbsp', 'tbsp', 'tsp', 'tsp', 'tsp']);
+    expect([250, 500, 15, 5, 100, 1000, 30].map((q) => displayUnit(q, 'ml', 'metric'))).toEqual(['ml', 'ml', 'ml', 'ml', 'ml', 'l', 'ml']);
+    expect(formatQuantity(ml(1, 'cup'), 'ml', 'metric')).toBe('1 cup');
+    expect(formatQuantity(ml(1.5, 'cup') + ml(2, 'tbsp'), 'ml', 'metric')).toBe('1 ⅝ cups');
     expect(displayUnit(100, 'g', 'imperial')).toBe('oz');
     expect(displayUnit(500, 'g', 'imperial')).toBe('lb');
     expect(displayUnit(5, 'ml', 'imperial')).toBe('tsp');

@@ -36,7 +36,9 @@ key and those four lines together: an update signed with another key cannot repl
 
 ## Release a new version
 
-Profile, Update version looks at this repository's GitHub Releases when tapped. To publish one:
+Profile, Update version looks at this repository's GitHub Releases when tapped, downloads the APK inside
+the app and opens Android's installer. Android always asks before it updates, and refuses an APK
+signed with another key. To publish one:
 
 1. Raise `version` and `android.versionCode` in `app.config.ts`.
 2. Build the APK as above.

@@ -1,6 +1,6 @@
 {
   "name": "guiney",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/fredoka": "^0.4.1",
@@ -16,6 +16,7 @@
     "expo-font": "~58.0.12",
     "expo-image": "~58.0.18",
     "expo-image-picker": "~58.0.10",
+    "expo-intent-launcher": "~58.0.3",
     "expo-linking": "~58.0.17",
     "expo-mlkit-ocr": "^0.2.7",
     "expo-router": "~58.0.32",

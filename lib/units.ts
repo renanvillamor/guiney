@@ -35,7 +35,7 @@ const DEFINITIONS: Record<InputUnit, { base: BaseUnit; factor: number }> = {
 };
 
 const UNITS_BY_SYSTEM: Record<UnitSystem, InputUnit[]> = {
-  metric: ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'piece'],
+  metric: ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'piece'],
   imperial: ['oz', 'lb', 'tsp', 'tbsp', 'cup', 'fl oz', 'piece'],
 };
 
@@ -63,11 +63,32 @@ export function convert(quantity: number, from: InputUnit, to: InputUnit): numbe
   return fromBase(toBase(quantity, from).quantity, to);
 }
 
+/** Is this many ml a whole number of `step`-sized parts of `unit`, as a measure written in it would be? */
+function measuredIn(
+  quantity: number,
+  unit: InputUnit,
+  steps: number[],
+  least: number,
+  most = Infinity,
+): boolean {
+  const amount = fromBase(quantity, unit);
+  if (amount < least - 1e-9 || amount > most + 1e-9) return false;
+  return steps.some((step) => {
+    const parts = Math.round(amount / step);
+    // Exact to five thousandths of a millilitre: a converted measure is, a metric one almost never.
+    return parts > 0 && Math.abs(quantity - toBase(parts * step, unit).quantity) <= 0.005;
+  });
+}
+
 /** Picks the unit a person in this system would reach for. */
 export function displayUnit(quantity: number, unit: BaseUnit, system: UnitSystem): InputUnit {
   if (unit === 'piece') return 'piece';
   if (system === 'metric') {
     if (unit === 'g') return quantity >= 1000 ? 'kg' : 'g';
+    // Written in cups or spoons, it stays in them: 237 ml is "1 cup", but 250 ml stays 250 ml.
+    if (measuredIn(quantity, 'cup', [1 / 8, 1 / 3], 1 / 4)) return 'cup';
+    if (measuredIn(quantity, 'tbsp', [1 / 2], 1, 8)) return 'tbsp';
+    if (measuredIn(quantity, 'tsp', [1 / 8], 1 / 8, 3)) return 'tsp';
     return quantity >= 1000 ? 'l' : 'ml';
   }
   if (unit === 'g') return fromBase(quantity, 'lb') >= 0.995 ? 'lb' : 'oz';
@@ -88,9 +109,12 @@ const FRACTIONS: [number, string][] = [
   [1 / 8, '⅛'],
   [1 / 4, '¼'],
   [1 / 3, '⅓'],
+  [3 / 8, '⅜'],
   [1 / 2, '½'],
+  [5 / 8, '⅝'],
   [2 / 3, '⅔'],
   [3 / 4, '¾'],
+  [7 / 8, '⅞'],
 ];
 
 function asDecimal(value: number, digits: number): string {

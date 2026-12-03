@@ -6,7 +6,7 @@ const config: ExpoConfig = {
   name: 'Guiney',
   slug: 'guiney',
   scheme: 'guiney',
-  version: '1.1.1',
+  version: '1.1.2',
   orientation: 'portrait',
   platforms: ['android'],
   icon: './assets/images/logo.png',
@@ -15,12 +15,14 @@ const config: ExpoConfig = {
   android: {
     package: 'com.amawachoya.guiney',
     // Raise with every release.
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
       backgroundColor: CREAM,
     },
     softwareKeyboardLayoutMode: 'resize',
+    // Lets Update version install a new release. Android still asks the person each time.
+    permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'],
     blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW'],
   },
   plugins: [
