@@ -26,6 +26,9 @@ async function openSource(url: string) {
   }
 }
 
+/** "to taste" reads as "To taste" where an amount would be. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
@@ -167,7 +170,7 @@ export default function RecipeDetail() {
                 return (
                   <View key={item.id}>
                   {starts ? (
-                    <Txt variant="subheading" style={styles.part}>
+                    <Txt variant="subheading" style={index === 0 ? styles.firstPart : styles.part}>
                       {item.section}
                     </Txt>
                   ) : null}
@@ -175,7 +178,7 @@ export default function RecipeDetail() {
                     <View style={styles.flex}>
                       <Txt>
                         {item.name}
-                        {item.note ? <Txt color="textMuted">, {item.note}</Txt> : null}
+                        {item.note && item.quantity !== null ? <Txt color="textMuted">, {item.note}</Txt> : null}
                       </Txt>
                       {inFridge ? (
                         <View style={styles.have}>
@@ -186,8 +189,8 @@ export default function RecipeDetail() {
                         </View>
                       ) : null}
                     </View>
-                    <Txt variant="bodyStrong">
-                      {formatQuantity(item.quantity, item.unit, system) || 'To taste'}
+                    <Txt variant="bodyStrong" style={styles.amount}>
+                      {item.quantity === null ? sentence(item.note) || 'To taste' : formatQuantity(item.quantity, item.unit, system)}
                     </Txt>
                   </View>
                   </View>
@@ -261,7 +264,10 @@ export default function RecipeDetail() {
 }
 
 const styles = StyleSheet.create({
-  part: { marginTop: 12, marginBottom: 4 },
+  // Room above each part sets it apart from the one before.
+  firstPart: { marginBottom: spacing.xs },
+  part: { marginTop: spacing.xl, marginBottom: spacing.xs },
+  amount: { flexShrink: 1, textAlign: 'right', maxWidth: '45%' },
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg },
   intro: { gap: spacing.sm },

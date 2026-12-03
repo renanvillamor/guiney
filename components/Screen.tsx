@@ -24,13 +24,9 @@ export function TabScreen({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.flex, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Txt
-          variant="hero"
-          style={styles.flex}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}>
+      {/* No visible title: the bottom tab already names the screen. Screen readers still hear it. */}
+      <View style={styles.header} accessible={false}>
+        <Txt accessibilityRole="header" style={styles.hidden}>
           {title}
         </Txt>
         {actions}
@@ -188,10 +184,12 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     minHeight: 64,
     paddingLeft: spacing.lg,
     paddingRight: spacing.xs,
   },
+  hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   form: { padding: spacing.lg, gap: spacing.lg },
   footer: {
     flexDirection: 'row',

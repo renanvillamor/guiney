@@ -12,6 +12,7 @@ import { Icon } from '@/components/Icon';
 import { Section, TabScreen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { Txt } from '@/components/Txt';
+import { SEED_STAMP } from '@/db/seed';
 import { allergyWarnings } from '@/lib/dietary';
 import { normalizeName } from '@/lib/ingredients';
 import { useHousehold, useRecipes } from '@/store';
@@ -27,6 +28,10 @@ interface Filters {
 }
 const NO_FILTERS: Filters = { category: null, cuisines: [], tags: [], maxPrep: null };
 const PREP_LIMITS = [10, 15, 30, 60];
+
+/** Recipes Guiney came with keep the seed's date, even after they are edited. */
+const isStarter = (recipe: FullRecipe) => recipe.created_at === SEED_STAMP;
+type ListRow = FullRecipe | { heading: string };
 
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter((other) => other !== value) : [...list, value];
@@ -59,6 +64,13 @@ export default function Recipes() {
   const [adding, setAdding] = useState(false);
 
   const shown = recipes.filter((recipe) => matches(recipe, query, filters));
+  // The household's own recipes come first; the starter ones Guiney came with follow.
+  const own = shown.filter((recipe) => !isStarter(recipe));
+  const starters = shown.filter(isStarter);
+  const rows: ListRow[] =
+    own.length > 0 && starters.length > 0
+      ? [{ heading: 'Your recipes' }, ...own, { heading: 'Starter recipes' }, ...starters]
+      : [...own, ...starters];
   const cuisines = [...new Set(recipes.map((r) => r.cuisine).filter(Boolean))].sort();
   const tags = [...new Set(recipes.flatMap((r) => r.tags))].sort();
   const extra = filters.cuisines.length + filters.tags.length + (filters.maxPrep ? 1 : 0);
@@ -116,11 +128,19 @@ export default function Recipes() {
       ) : null}
 
       <FlatList
-        data={shown}
-        keyExtractor={(recipe) => recipe.id}
+        data={rows}
+        keyExtractor={(row) => ('heading' in row ? row.heading : row.id)}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
-        renderItem={({ item }) => <RecipeRow recipe={item} members={members} />}
+        renderItem={({ item, index }) =>
+          'heading' in item ? (
+            <Txt variant="subheading" color="textMuted" style={index > 0 ? styles.groupGap : null}>
+              {item.heading}
+            </Txt>
+          ) : (
+            <RecipeRow recipe={item} members={members} />
+          )
+        }
         ListEmptyComponent={
           filtering && recipes.length > 0 ? (
             <EmptyState
@@ -256,6 +276,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 96, gap: spacing.md },
+  groupGap: { marginTop: spacing.md },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

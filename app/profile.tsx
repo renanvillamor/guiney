@@ -47,10 +47,8 @@ export default function Profile() {
         <Button kind="tint" icon="account-plus-outline" title="Add member" onPress={add} />
       </Section>
 
-      <Section title="Kitchen">
+      <Section title="App">
         <Card padded={false}>
-          <LinkRow title="Pre-cooked meals" subtitle="Add, edit or remove" onPress={() => router.push('/precooked')} />
-          <LinkRow title="Meal slots" subtitle="Breakfast, lunch and your own" onPress={() => router.push('/planner/slots')} />
           <LinkRow title="Settings" subtitle="Theme, units and sync" onPress={() => router.push('/settings')} last />
         </Card>
       </Section>
