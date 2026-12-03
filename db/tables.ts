@@ -70,8 +70,9 @@ export const COLUMNS: Schema = {
     unit: 'text',
     note: 'text',
     position: 'number',
+    section: 'text',
   },
-  recipe_steps: { recipe_id: 'text', step_number: 'number', instruction: 'text' },
+  recipe_steps: { recipe_id: 'text', step_number: 'number', instruction: 'text', section: 'text' },
   fridge_items: {
     name: 'text',
     quantity: 'number',

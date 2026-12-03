@@ -126,6 +126,11 @@ const MIGRATIONS: string[] = [
   `,
   // Where an imported recipe came from.
   'ALTER TABLE recipes ADD COLUMN source_url TEXT',
+  // Parts of a recipe, such as "For the sauce".
+  `
+  ALTER TABLE recipe_ingredients ADD COLUMN section TEXT NOT NULL DEFAULT '';
+  ALTER TABLE recipe_steps ADD COLUMN section TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export async function migrate(db: Database): Promise<void> {

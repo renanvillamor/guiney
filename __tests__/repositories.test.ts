@@ -10,7 +10,7 @@ describe('schema', () => {
   it('migrates once and can be run again', async () => {
     const { db } = await testDatabase();
     await migrate(db);
-    expect(await db.first('PRAGMA user_version')).toEqual({ user_version: 4 });
+    expect(await db.first('PRAGMA user_version')).toEqual({ user_version: 5 });
   });
 
   it('turns sample viands into main dishes on upgrade, but not edited ones', async () => {
@@ -23,6 +23,8 @@ describe('schema', () => {
     await repos.recipes.update(tinola.id, { ...draftOf, category: 'soup' });
     await db.tx(async (sql) => {
       await sql.run('ALTER TABLE recipes DROP COLUMN source_url');
+      await sql.run('ALTER TABLE recipe_ingredients DROP COLUMN section');
+      await sql.run('ALTER TABLE recipe_steps DROP COLUMN section');
       await sql.run("UPDATE recipes SET category = 'dinner' WHERE title = 'Chicken adobo'");
       await sql.run('PRAGMA user_version = 2');
     });
@@ -41,6 +43,8 @@ describe('schema', () => {
     await db.tx(async (sql) => {
       await sql.run('ALTER TABLE meal_slots DROP COLUMN dishes');
       await sql.run('ALTER TABLE recipes DROP COLUMN source_url');
+      await sql.run('ALTER TABLE recipe_ingredients DROP COLUMN section');
+      await sql.run('ALTER TABLE recipe_steps DROP COLUMN section');
       await sql.run('PRAGMA user_version = 1');
     });
     const before = await db.all('SELECT id, updated_at FROM meal_slots ORDER BY "order"');
@@ -108,6 +112,23 @@ describe('recipes', () => {
     const id = await repos.recipes.add({ ...draft(), source_url: 'https://example.com/adobo' });
     await repos.recipes.update(id, { ...draft(), title: 'Edited', source_url: 'https://example.com/adobo' });
     expect((await repos.recipes.list())[0]).toMatchObject({ title: 'Edited', source_url: 'https://example.com/adobo' });
+  });
+
+  it('keeps the parts of a recipe, and changes them in place', async () => {
+    const { repos } = await testDatabase();
+    const parted = {
+      ...draft(),
+      ingredients: draft().ingredients.map((line, index) => ({ ...line, section: index < 2 ? 'Marinade' : '' })),
+      stepSections: draft().steps.map((_, index) => (index === 0 ? 'Marinade' : 'Stew')),
+    };
+    const id = await repos.recipes.add(parted);
+    const saved = (await repos.recipes.list())[0]!;
+    expect(saved.ingredients.map((line) => line.section).slice(0, 3)).toEqual(['Marinade', 'Marinade', '']);
+    expect(saved.steps.map((step) => step.section)).toEqual(parted.stepSections);
+    await repos.recipes.update(id, { ...parted, stepSections: parted.stepSections.map(() => '') });
+    const after = (await repos.recipes.list())[0]!;
+    expect(after.steps.every((step) => step.section === '')).toBe(true);
+    expect(after.steps.map((step) => step.id)).toEqual(saved.steps.map((step) => step.id));
   });
 
   it('copies independently', async () => {

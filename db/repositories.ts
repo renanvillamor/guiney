@@ -59,9 +59,9 @@ export function createRepositories(db: Database, context: RowContext) {
     draft: RecipeDraft,
     options: { id?: string; stamp?: string } = {},
   ): Promise<string> {
-    const { ingredients: lines, steps: instructions, ...recipe } = draft;
+    const { ingredients: lines, steps: instructions, stepSections = [], ...recipe } = draft;
     const row: Recipe = await recipes.insert(sql, { ...recipe, id: options.id }, options.stamp);
-    await insertParts(sql, row.id, lines, instructions, options.stamp);
+    await insertParts(sql, row.id, lines, instructions, stepSections, options.stamp);
     return row.id;
   }
 
@@ -70,15 +70,16 @@ export function createRepositories(db: Database, context: RowContext) {
     recipeId: string,
     lines: RecipeDraft['ingredients'],
     instructions: string[],
+    sections: string[],
     stamp?: string,
   ): Promise<void> {
     for (const [position, line] of lines.entries()) {
-      await ingredients.insert(sql, { ...line, recipe_id: recipeId, position }, stamp);
+      await ingredients.insert(sql, { ...line, section: line.section ?? '', recipe_id: recipeId, position }, stamp);
     }
     for (const [index, instruction] of instructions.entries()) {
       await steps.insert(
         sql,
-        { recipe_id: recipeId, step_number: index + 1, instruction },
+        { recipe_id: recipeId, step_number: index + 1, instruction, section: sections[index] ?? '' },
         stamp,
       );
     }
@@ -93,11 +94,13 @@ export function createRepositories(db: Database, context: RowContext) {
     recipeId: string,
     lines: RecipeDraft['ingredients'],
     instructions: string[],
+    sections: string[],
   ): Promise<void> {
     const oldLines = (await ingredients.listWhere(sql, 'recipe_id', recipeId)).sort(
       (a, b) => a.position - b.position,
     );
-    for (const [position, line] of lines.entries()) {
+    for (const [position, given] of lines.entries()) {
+      const line = { ...given, section: given.section ?? '' };
       const old = oldLines[position];
       if (!old) {
         await ingredients.insert(sql, { ...line, recipe_id: recipeId, position });
@@ -106,6 +109,7 @@ export function createRepositories(db: Database, context: RowContext) {
         old.quantity !== line.quantity ||
         old.unit !== line.unit ||
         old.note !== line.note ||
+        old.section !== line.section ||
         old.position !== position
       ) {
         await ingredients.update(sql, old.id, { ...line, position });
@@ -119,10 +123,15 @@ export function createRepositories(db: Database, context: RowContext) {
     for (const [index, instruction] of instructions.entries()) {
       const old = oldSteps[index];
       const step_number = index + 1;
+      const section = sections[index] ?? '';
       if (!old) {
-        await steps.insert(sql, { recipe_id: recipeId, step_number, instruction });
-      } else if (old.instruction !== instruction || old.step_number !== step_number) {
-        await steps.update(sql, old.id, { step_number, instruction });
+        await steps.insert(sql, { recipe_id: recipeId, step_number, instruction, section });
+      } else if (
+        old.instruction !== instruction ||
+        old.step_number !== step_number ||
+        old.section !== section
+      ) {
+        await steps.update(sql, old.id, { step_number, instruction, section });
       }
     }
     for (const extra of oldSteps.slice(instructions.length)) await steps.softDelete(sql, extra.id);
@@ -141,9 +150,9 @@ export function createRepositories(db: Database, context: RowContext) {
       insert: insertRecipe,
       update: (id: string, draft: RecipeDraft) =>
         write(async (sql) => {
-          const { ingredients: lines, steps: instructions, ...recipe } = draft;
+          const { ingredients: lines, steps: instructions, stepSections = [], ...recipe } = draft;
           await recipes.update(sql, id, recipe);
-          await replaceParts(sql, id, lines, instructions);
+          await replaceParts(sql, id, lines, instructions, stepSections);
         }),
       /** Also takes it out of plans. Pre-cooked meals made from it stay, unlinked. */
       remove: (id: string) =>

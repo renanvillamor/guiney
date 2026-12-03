@@ -55,6 +55,7 @@ export function recipe(
       unit,
       note: '',
       position,
+      section: '',
     })),
   };
 }

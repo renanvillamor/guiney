@@ -31,7 +31,7 @@ const asWritten = (recipe: ImportedRecipe) =>
   [
     recipe.title,
     recipe.description,
-    recipe.lines.map((line) => line.original).join('\n'),
+    [...new Set(recipe.lines.map((line) => line.original))].join('\n'),
     recipe.steps.map((step, index) => `${index + 1}. ${step}`).join('\n'),
   ]
     .filter((part) => part !== '')

@@ -1,6 +1,6 @@
 import type { Category } from '@/types/models';
 
-import { parseIngredient, type ImportedLine } from './ingredientLine';
+import { readIngredients, type ImportedLine } from './ingredientLine';
 
 /** A recipe read from somewhere else. It is only a draft until a person has checked it. */
 export interface ImportedRecipe {
@@ -17,6 +17,8 @@ export interface ImportedRecipe {
   fat_g: number | null;
   lines: ImportedLine[];
   steps: string[];
+  /** The part each step is for, in the same order as `steps`. */
+  stepSections: string[];
   /** On the web, to be downloaded. */
   imageUrl: string | null;
   sourceUrl: string | null;
@@ -36,6 +38,7 @@ export const emptyImport = (): ImportedRecipe => ({
   fat_g: null,
   lines: [],
   steps: [],
+  stepSections: [],
   imageUrl: null,
   sourceUrl: null,
 });
@@ -114,12 +117,16 @@ function cuisineFrom(value: Json): string {
   return names.find((name) => !BROAD.has(name.toLowerCase())) ?? names[0] ?? '';
 }
 
-function instructions(value: Json): string[] {
-  return list(value).flatMap((item): string[] => {
-    if (typeof item === 'string') return splitSteps(plainText(item));
+/** Steps with the part each is for. A website's HowToSection is a part. */
+function instructions(value: Json, section = ''): { text: string; section: string }[] {
+  return list(value).flatMap((item): { text: string; section: string }[] => {
+    if (typeof item === 'string') return splitSteps(plainText(item)).map((text) => ({ text, section }));
     if (!isObject(item)) return [];
-    if (item.itemListElement) return instructions(item.itemListElement);
-    return splitSteps(plainText(item.text ?? item.name ?? item.description));
+    if (item.itemListElement) {
+      const isSection = list(item['@type']).includes('HowToSection');
+      return instructions(item.itemListElement, isSection ? oneLine(item.name) || section : section);
+    }
+    return splitSteps(plainText(item.text ?? item.name ?? item.description)).map((text) => ({ text, section }));
   });
 }
 
@@ -195,10 +202,20 @@ function recipeFrom(data: JsonObject, url: string | null): ImportedRecipe {
     protein_g: firstNumber(nutrition.proteinContent),
     carbs_g: firstNumber(nutrition.carbohydrateContent),
     fat_g: firstNumber(nutrition.fatContent),
-    lines: ingredients.map(parseIngredient),
-    steps: instructions(data.recipeInstructions),
+    lines: ingredients.flatMap(readIngredients),
+    ...splitInstructions(instructions(data.recipeInstructions)),
     imageUrl: imageFrom(data.image ?? data.thumbnailUrl, url),
     sourceUrl: url,
+  };
+}
+
+function splitInstructions(steps: { text: string; section: string }[]) {
+  // One part for every step is no parts at all.
+  const sections = new Set(steps.map((step) => step.section));
+  const parted = sections.size > 1 || !sections.has('');
+  return {
+    steps: steps.map((step) => step.text),
+    stepSections: steps.map((step) => (parted ? step.section : '')),
   };
 }
 
@@ -238,8 +255,8 @@ export function fromPage(page: PageReading): ImportedRecipe | null {
   return {
     ...emptyImport(),
     title: oneLine(marked.name).slice(0, 120),
-    lines: marked.ingredients.map(oneLine).filter(Boolean).map(parseIngredient),
-    steps: marked.steps.flatMap((step) => splitSteps(plainText(step))),
+    lines: marked.ingredients.map(oneLine).filter(Boolean).flatMap(readIngredients),
+    ...splitInstructions(marked.steps.flatMap((step) => splitSteps(plainText(step)).map((text) => ({ text, section: '' })))),
     imageUrl: imageFrom(marked.image, url),
     sourceUrl: url,
   };

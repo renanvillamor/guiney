@@ -1,4 +1,4 @@
-import { looksLikeIngredient, parseIngredient } from './ingredientLine';
+import { looksLikeIngredient, readIngredients, sectionName } from './ingredientLine';
 import { categoryFrom, emptyImport, findUrl, type ImportedRecipe } from './recipeImport';
 
 /** Sorts plain text, pasted or read from a photo, into a recipe. */
@@ -36,19 +36,33 @@ export function fromText(input: string): ImportedRecipe {
 
   let part: 'intro' | 'ingredients' | 'steps' | 'end' = 'intro';
   const intro: string[] = [];
-  const ingredients: string[] = [];
-  const steps: string[] = [];
+  // Each line with the part of the recipe it belongs to.
+  const ingredients: { row: string; section: string }[] = [];
+  const steps: { row: string; section: string }[] = [];
+  let section = '';
   const numbered = rows.filter((row) => isNumbered(row) && !looksLikeIngredient(row)).length >= 2;
 
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
+    // "For the sauce:" starts a part of the recipe. Before any heading it must lead into ingredients.
+    const named = part === 'end' ? null : sectionName(row);
+    if (named && !heading(row, INGREDIENTS) && !heading(row, STEPS) && !heading(row, END)) {
+      const next = rows[index + 1] ?? '';
+      if (part !== 'intro' || (!hasHeadings && looksLikeIngredient(next))) {
+        if (part === 'intro') part = 'ingredients';
+        section = named;
+        continue;
+      }
+    }
     if (heading(row, INGREDIENTS)) {
       part = 'ingredients';
+      section = '';
       const rest = row.replace(INGREDIENTS, '').replace(/^[\s:.-]+/, '');
-      if (looksLikeIngredient(rest)) ingredients.push(rest);
+      if (looksLikeIngredient(rest)) ingredients.push({ row: rest, section });
       continue;
     }
     if (heading(row, STEPS)) {
       part = 'steps';
+      section = '';
       continue;
     }
     if (part !== 'intro' && heading(row, END)) {
@@ -86,13 +100,15 @@ export function fromText(input: string): ImportedRecipe {
 
     if (!hasHeadings) {
       // No headings to go by, so each line has to speak for itself.
+      const before: string = part;
       if (looksLikeIngredient(row)) part = 'ingredients';
       else if (isNumbered(row) || (part !== 'intro' && row.length > 60)) part = 'steps';
       else if (part === 'ingredients' && row.length > 45) part = 'steps';
+      if (before !== part && before === 'ingredients') section = '';
     }
     if (part === 'intro') intro.push(row);
-    else if (part === 'ingredients') ingredients.push(row);
-    else steps.push(row);
+    else if (part === 'ingredients') ingredients.push({ row, section });
+    else steps.push({ row, section });
   }
 
   // The name is the first line that is mostly letters.
@@ -107,29 +123,34 @@ export function fromText(input: string): ImportedRecipe {
   }
   recipe.sourceUrl = intro.map(findUrl).find((url) => url !== null) ?? null;
 
-  const joined: string[] = [];
-  for (const row of ingredients) {
+  const joined: { row: string; section: string }[] = [];
+  for (const item of ingredients) {
+    const { row } = item;
     const previous = joined.at(-1);
     const bullet = /^[•·*▢□☐◦‣\-–]\s*/.test(row);
-    // "For the sauce:" groups ingredients; it is not one.
-    if (!bullet && /:$/.test(row) && !looksLikeIngredient(row)) continue;
     const continues =
-      previous !== undefined && !bullet && !looksLikeIngredient(row) &&
-      (/^[(,]/.test(row) || (/[,(]$/.test(previous)) || (/^(?:and|or|plus|cut|chopped|sliced|minced|diced|peeled)\b/.test(row)));
-    if (continues) joined[joined.length - 1] = `${previous} ${row}`;
-    else joined.push(row);
+      previous !== undefined && previous.section === item.section && !bullet && !looksLikeIngredient(row) &&
+      (/^[(,]/.test(row) || (/[,(]$/.test(previous.row)) || (/^(?:and|or|plus|cut|chopped|sliced|minced|diced|peeled)\b/.test(row)));
+    if (continues) previous.row = `${previous.row} ${row}`;
+    else joined.push({ ...item });
   }
-  recipe.lines = joined.map(parseIngredient);
+  recipe.lines = joined.flatMap(({ row, section: part }) =>
+    readIngredients(row).map((line) => ({ ...line, section: part })),
+  );
 
-  for (const row of steps) {
+  for (const { row, section: part } of steps) {
     const previous = recipe.steps.at(-1);
     const starts = isNumbered(row) || /^[•·*]\s/.test(row);
     const text = row.replace(/^(?:step\s*)?\d{1,2}\s*[.):]\s*/i, '').replace(/^[•·*]\s+/, '');
-    // Wrapped lines belong to the step before.
+    // Wrapped lines belong to the step before, in the same part.
     const continues =
-      previous !== undefined && !starts && (numbered || /^\p{Ll}/u.test(row) || !/[.!?:)]$/.test(previous));
+      previous !== undefined && recipe.stepSections.at(-1) === part && !starts &&
+      (numbered || /^\p{Ll}/u.test(row) || !/[.!?:)]$/.test(previous));
     if (continues) recipe.steps[recipe.steps.length - 1] = `${previous} ${text}`;
-    else recipe.steps.push(text);
+    else {
+      recipe.steps.push(text);
+      recipe.stepSections.push(part);
+    }
   }
   return recipe;
 }

@@ -1,5 +1,5 @@
 import { allergenHits } from '@/lib/dietary';
-import { looksLikeIngredient, parseIngredient } from '@/lib/ingredientLine';
+import { looksLikeIngredient, parseIngredient, readIngredients, sectionName } from '@/lib/ingredientLine';
 import { readingOrder, type TextBox } from '@/lib/pageLayout';
 import { categoryFrom, cleanUrl, findUrl, fromHtml, fromPage, minutes, plainText, siteName } from '@/lib/recipeImport';
 import { fromText } from '@/lib/recipeText';
@@ -239,6 +239,86 @@ describe('plain text', () => {
   it('keeps whatever it cannot sort, and an address it finds', () => {
     expect(fromText('')).toMatchObject({ title: '', lines: [], steps: [] });
     expect(fromText('My soup\nhttps://a.com/soup\nIngredients\n1 egg').sourceUrl).toBe('https://a.com/soup');
+  });
+});
+
+describe('parts of a recipe', () => {
+  const SAMPLE = `Honey garlic chicken 🍗
+Ingredients:
+For the Chicken:
+4 pcs. chicken thigh fillet
+1 tsp salt
+½ cup cornstarch
+Oil for frying
+For the Honey Garlic Sauce:
+2 tbsp butter
+4 cloves garlic, minced
+Garlic mayo:
+1 cup mayo
+3 tbsp. Evap or any milk
+Salt, pepper & dried parsley`;
+
+  it('keeps each ingredient in its part', () => {
+    const result = fromText(SAMPLE);
+    expect(result.title).toBe('Honey garlic chicken 🍗');
+    expect(result.lines.map((line) => [line.section, line.name])).toEqual([
+      ['For the Chicken', 'chicken thigh fillet'],
+      ['For the Chicken', 'salt'],
+      ['For the Chicken', 'cornstarch'],
+      ['For the Chicken', 'Oil'],
+      ['For the Honey Garlic Sauce', 'butter'],
+      ['For the Honey Garlic Sauce', 'garlic'],
+      ['Garlic mayo', 'mayo'],
+      ['Garlic mayo', 'Evap or any milk'],
+      ['Garlic mayo', 'Salt'],
+      ['Garlic mayo', 'pepper'],
+      ['Garlic mayo', 'dried parsley'],
+    ]);
+  });
+
+  it('keeps steps in their parts too', () => {
+    const result = fromText('Adobo\nIngredients\n1 kg chicken\nInstructions\nMARINADE\n1. Mix the soy sauce.\n2. Add the chicken.\nFor the stew:\n3. Simmer for 30 minutes.');
+    expect(result.steps).toEqual(['Mix the soy sauce.', 'Add the chicken.', 'Simmer for 30 minutes.']);
+    expect(result.stepSections).toEqual(['Marinade', 'Marinade', 'For the stew']);
+  });
+
+  it('finds parts without an Ingredients heading', () => {
+    const result = fromText('Pancit\nFor the noodles:\n200 g bihon\nFor the sauce:\n2 tbsp soy sauce');
+    expect(result.lines.map((line) => line.section)).toEqual(['For the noodles', 'For the sauce']);
+    expect(result.title).toBe('Pancit');
+  });
+
+  it('reads parts of steps from a website', () => {
+    const data = {
+      '@type': 'Recipe',
+      name: 'Pie',
+      recipeIngredient: ['1 cup flour'],
+      recipeInstructions: [
+        { '@type': 'HowToSection', name: 'Crust', itemListElement: [{ '@type': 'HowToStep', text: 'Mix.' }] },
+        { '@type': 'HowToSection', name: 'Filling', itemListElement: [{ '@type': 'HowToStep', text: 'Stir.' }] },
+      ],
+    };
+    const result = fromHtml(`<script type="application/ld+json">${JSON.stringify(data)}</script>`, null)!;
+    expect(result.stepSections).toEqual(['Crust', 'Filling']);
+    const one = { ...data, recipeInstructions: [data.recipeInstructions[0]] };
+    expect(fromHtml(`<script type="application/ld+json">${JSON.stringify(one)}</script>`, null)!.stepSections).toEqual(['Crust']);
+  });
+
+  it('splits short lists without amounts, and nothing else', () => {
+    const names = (text: string) => readIngredients(text).map((line) => line.name);
+    expect(names('Salt, pepper & dried parsley')).toEqual(['Salt', 'pepper', 'dried parsley']);
+    expect(names('Salt and pepper to taste')).toEqual(['Salt', 'pepper']);
+    expect(readIngredients('Salt and pepper to taste').map((line) => line.note)).toEqual(['to taste', 'to taste']);
+    expect(names('Evap or any milk')).toEqual(['Evap or any milk']);
+    expect(names('2 tbsp salt and pepper')).toHaveLength(1);
+    expect(names('chopped spring onions, toasted sesame seeds and fried garlic bits for topping')).toHaveLength(1);
+  });
+
+  it('tells a part from an ingredient or a step', () => {
+    expect(['For the sauce:', 'Garlic mayo:', 'MARINADE', 'Para sa sarsa:', 'For the Honey Garlic Sauce'].map(sectionName)).toEqual([
+      'For the sauce', 'Garlic mayo', 'Marinade', 'Para sa sarsa', 'For the Honey Garlic Sauce',
+    ]);
+    expect(['2 cups rice:', 'Salt to taste', 'Heat the oil in a pan and fry the garlic until golden:', 'Water'].map(sectionName)).toEqual([null, null, null, null]);
   });
 });
 

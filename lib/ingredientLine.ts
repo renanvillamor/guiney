@@ -14,6 +14,8 @@ export interface ImportedLine {
   original: string;
   /** False when a person should compare it with the original. */
   sure: boolean;
+  /** The part of the recipe it is for, such as "For the sauce". */
+  section: string;
 }
 
 /** Ways of writing each unit, and how many of that unit one of them is. */
@@ -254,7 +256,50 @@ export function parseIngredient(raw: string): ImportedLine {
     note: name === '' ? '' : note,
     original,
     sure,
+    section: '',
   };
+}
+
+const LIST_TAIL = /\s*,?\s*\b(to taste|as needed|for (?:garnish|serving|sprinkling)|ayon sa panlasa)\.?$/i;
+
+/**
+ * One written line, as one or more ingredients. "Salt, pepper & dried parsley" without an
+ * amount is three, so each reaches the grocery list. Longer phrases stay whole, as do lines
+ * with "or", which offer a choice.
+ */
+export function readIngredients(raw: string): ImportedLine[] {
+  const text = raw.replace(/\s+/g, ' ').replace(/^[\s•·*▢□☐◦‣\-–]+(?=\S)/, '').trim();
+  const tail = LIST_TAIL.exec(text);
+  const body = tail ? text.slice(0, tail.index) : text;
+  const parts = body.split(/\s*(?:,|&|\band\b)\s*/i).filter((part) => part !== '');
+  const listed =
+    parts.length >= 2 &&
+    parts.length <= 6 &&
+    !/[\d()½⅓⅔¼¾]/.test(body) &&
+    !/\bor\b/i.test(body) &&
+    parts.every((part) => part.split(' ').length <= 3);
+  if (!listed) return [parseIngredient(raw)];
+  return parts.map((part) => ({
+    ...parseIngredient(part),
+    note: tail?.[1] ?? '',
+    original: raw.trim(),
+  }));
+}
+
+/** A line that names a part of the recipe, such as "For the sauce:" or "MARINADE". */
+export function sectionName(line: string): string | null {
+  const text = line.replace(/\s+/g, ' ').trim();
+  if (text === '' || text.length > 50 || /^\d/.test(text) || looksLikeIngredient(text)) return null;
+  const words = text.replace(/:$/, '').split(' ');
+  if (words.length > 6) return null;
+  const named =
+    /:$/.test(text) ||
+    /^(?:for the|for|para sa|sa)\b/i.test(text) ||
+    (/^[^a-z]*$/.test(text) && /[A-Z]{3}/.test(text));
+  if (!named) return null;
+  const name = text.replace(/:$/, '').trim();
+  // "SAUCE" reads better as "Sauce".
+  return /^[^a-z]*$/.test(name) ? name.charAt(0) + name.slice(1).toLowerCase() : name;
 }
 
 /** Does this line start the way ingredients do? */

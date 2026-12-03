@@ -17,8 +17,10 @@ import { siteName } from '@/lib/recipeImport';
 import { editableNumber, parseQuantity, toBase, toDisplay, unitsForSystem, type InputUnit } from '@/lib/units';
 import { useRecipes, useSettings } from '@/store';
 import { messageOf } from '@/store/account';
+import { isHeading, sectioned, withHeadings, type Row } from '@/lib/sections';
 import { useImportDraft } from '@/store/importDraft';
 import { radius, spacing } from '@/theme/spacing';
+import { fonts } from '@/theme/typography';
 import { CATEGORIES, type Category, type UnitSystem } from '@/types/models';
 
 interface Line {
@@ -71,6 +73,31 @@ function splitPasted(line: Line, name: string, system: UnitSystem): Partial<Line
   return split;
 }
 
+/** A part of the recipe: its name, and a way to remove it. Its items move to the part above. */
+function HeadingRow({
+  value,
+  onChange,
+  onRemove,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View style={styles.heading}>
+      <Input
+        label="Section name"
+        value={value}
+        onChangeText={onChange}
+        placeholder="Section, like “For the sauce”"
+        style={[styles.flex, styles.headingInput]}
+        autoFocus={value === ''}
+      />
+      <IconButton icon="close" color="textMuted" label={`Remove section ${value}`} onPress={onRemove} />
+    </View>
+  );
+}
+
 const asText = (value: number | null) => (value === null ? '' : String(value));
 
 export default function EditRecipe() {
@@ -102,9 +129,13 @@ export default function EditRecipe() {
     carbs_g: asText(existing?.carbs_g ?? from?.carbs_g ?? null),
     fat_g: asText(existing?.fat_g ?? from?.fat_g ?? null),
   });
-  const [lines, setLines] = useState<Line[]>(() =>
-    from?.lines.map((line, key) => importedLine(line, key, system)) ??
-    (existing?.ingredients ?? []).map((item, key): Line => {
+  const [lines, setLines] = useState<Row<Line>[]>(() =>
+    from
+      ? withHeadings(from.lines, (line) => line.section, (key) => key).map((row, key) =>
+          isHeading(row) ? row : importedLine(row, key, system),
+        )
+      : withHeadings(existing?.ingredients ?? [], (item) => item.section, (key) => key).map((item, key): Row<Line> => {
+      if (isHeading(item)) return item;
       const shown = item.quantity === null ? null : toDisplay(item.quantity, item.unit, system);
       return {
         key,
@@ -115,17 +146,27 @@ export default function EditRecipe() {
       };
     }),
   );
-  const [steps, setSteps] = useState<Step[]>(() =>
+  const [steps, setSteps] = useState<Row<Step>[]>(() =>
     from
-      ? from.steps.map((text, key) => ({ key, text }))
-      : (existing?.steps ?? []).map((step, key) => ({ key, text: step.instruction })),
+      ? withHeadings(
+          from.steps.map((text, key) => ({ key, text, section: from.stepSections[key] ?? '' })),
+          (step) => step.section,
+          (key) => key + 500,
+        )
+      : withHeadings(
+          (existing?.steps ?? []).map((step, key) => ({ key, text: step.instruction, section: step.section })),
+          (step) => step.section,
+          (key) => key + 500,
+        ),
   );
   const [photoSheet, setPhotoSheet] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   const setLine = (key: number, changes: Partial<Line>) =>
-    setLines((all) => all.map((line) => (line.key === key ? { ...line, ...changes } : line)));
+    setLines((all) => all.map((line) => (line.key === key && !isHeading(line) ? { ...line, ...changes } : line)));
+  const setHeading = <T extends { key: number }>(set: (change: (all: Row<T>[]) => Row<T>[]) => void, key: number, heading: string) =>
+    set((all) => all.map((row) => (row.key === key && isHeading(row) ? { ...row, heading } : row)));
   const moveStep = (index: number, by: number) =>
     setSteps((all) => {
       const next = [...all];
@@ -167,7 +208,7 @@ export default function EditRecipe() {
       problems.servings = 'At least 1.';
     }
 
-    const filled = lines.filter((line) => line.name.trim() || line.quantity.trim());
+    const filled = sectioned(lines).filter((line) => line.name.trim() || line.quantity.trim());
     for (const line of filled) {
       if (!line.name.trim()) problems[`line-${line.key}`] = 'Name this ingredient.';
       else if (line.quantity.trim() && parseQuantity(line.quantity) === null) {
@@ -202,9 +243,16 @@ export default function EditRecipe() {
           quantity: amount === null ? null : base.quantity,
           unit: base.unit,
           note: line.note.trim(),
+          section: line.section,
         };
       }),
-      steps: steps.map((step) => step.text.trim()).filter((text) => text !== ''),
+      ...(() => {
+        const written = sectioned(steps).filter((step) => step.text.trim() !== '');
+        return {
+          steps: written.map((step) => step.text.trim()),
+          stepSections: written.map((step) => step.section),
+        };
+      })(),
     };
 
     setSaving(true);
@@ -300,7 +348,19 @@ export default function EditRecipe() {
       <TagInput label="Tags" placeholder="quick, party" values={tags} onChange={setTags} />
 
       <Section title="Ingredients" hint="Leave the amount blank for “to taste”.">
-        {lines.map((line, index) => (
+        {lines.map((line) => {
+          if (isHeading(line)) {
+            return (
+              <HeadingRow
+                key={line.key}
+                value={line.heading}
+                onChange={(heading) => setHeading(setLines, line.key, heading)}
+                onRemove={() => setLines((all) => all.filter((other) => other.key !== line.key))}
+              />
+            );
+          }
+          const index = lines.filter((row) => !isHeading(row)).indexOf(line);
+          return (
           <Card key={line.key}>
             <View style={styles.row}>
               <Input
@@ -343,7 +403,8 @@ export default function EditRecipe() {
               </Txt>
             ) : null}
           </Card>
-        ))}
+          );
+        })}
         <Button
           kind="tint"
           icon="plus"
@@ -355,35 +416,60 @@ export default function EditRecipe() {
             ])
           }
         />
+        <Button
+          kind="plain"
+          icon="format-list-group"
+          title="Add a section, like “For the sauce”"
+          onPress={() => setLines((all) => [...all, { key: newKey(), heading: '' }])}
+        />
       </Section>
 
       <Section title="Steps">
-        {steps.map((step, index) => (
+        {steps.map((step, index) => {
+          if (isHeading(step)) {
+            return (
+              <HeadingRow
+                key={step.key}
+                value={step.heading}
+                onChange={(heading) => setHeading(setSteps, step.key, heading)}
+                onRemove={() => setSteps((all) => all.filter((other) => other.key !== step.key))}
+              />
+            );
+          }
+          const number = steps.slice(0, index + 1).filter((row) => !isHeading(row)).length;
+          return (
           <View key={step.key} style={styles.step}>
             <Txt variant="heading" color="accentText" style={styles.stepNumber}>
-              {index + 1}
+              {number}
             </Txt>
             <View style={styles.flex}>
               <Input
-                label={`Step ${index + 1}`}
+                label={`Step ${number}`}
                 value={step.text}
                 onChangeText={(text) =>
                   setSteps((all) =>
-                    all.map((other) => (other.key === step.key ? { ...other, text } : other)),
+                    all.map((other) => (other.key === step.key && !isHeading(other) ? { ...other, text } : other)),
                   )
                 }
                 placeholder="What happens next?"
                 multiline
               />
               <View style={styles.stepTools}>
-                <IconButton icon="arrow-up" size={20} label={`Move step ${index + 1} up`} disabled={index === 0} onPress={() => moveStep(index, -1)} />
-                <IconButton icon="arrow-down" size={20} label={`Move step ${index + 1} down`} disabled={index === steps.length - 1} onPress={() => moveStep(index, 1)} />
-                <IconButton icon="trash-can-outline" size={20} color="danger" label={`Remove step ${index + 1}`} onPress={() => setSteps((all) => all.filter((other) => other.key !== step.key))} />
+                <IconButton icon="arrow-up" size={20} label={`Move step ${number} up`} disabled={index === 0} onPress={() => moveStep(index, -1)} />
+                <IconButton icon="arrow-down" size={20} label={`Move step ${number} down`} disabled={index === steps.length - 1} onPress={() => moveStep(index, 1)} />
+                <IconButton icon="trash-can-outline" size={20} color="danger" label={`Remove step ${number}`} onPress={() => setSteps((all) => all.filter((other) => other.key !== step.key))} />
               </View>
             </View>
           </View>
-        ))}
+          );
+        })}
         <Button kind="tint" icon="plus" title="Add step" onPress={() => setSteps((all) => [...all, { key: newKey(), text: '' }])} />
+        <Button
+          kind="plain"
+          icon="format-list-group"
+          title="Add a section"
+          onPress={() => setSteps((all) => [...all, { key: newKey(), heading: '' }])}
+        />
       </Section>
 
       <Section title="Nutrition per serving" hint="Optional. Keto plans rely on carbs.">
@@ -448,6 +534,8 @@ export default function EditRecipe() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   photo: { gap: spacing.sm },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
+  headingInput: { fontFamily: fonts.bodyBold },
   check: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   original: { padding: spacing.md, gap: spacing.md },
   page: { width: '100%', aspectRatio: 3 / 4 },

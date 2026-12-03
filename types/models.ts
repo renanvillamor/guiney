@@ -79,12 +79,16 @@ export interface RecipeIngredient extends BaseRow {
   unit: BaseUnit;
   note: string;
   position: number;
+  /** The part of the recipe it is for, such as "For the sauce". Empty when there are no parts. */
+  section: string;
 }
 
 export interface RecipeStep extends BaseRow {
   recipe_id: string;
   step_number: number;
   instruction: string;
+  /** The part of the recipe it is for. Empty when there are no parts. */
+  section: string;
 }
 
 export interface FullRecipe extends Recipe {
@@ -163,6 +167,8 @@ export interface RecipeDraft {
   copied_from_recipe_id: string | null;
   /** The web page it was imported from. */
   source_url: string | null;
-  ingredients: { name: string; quantity: number | null; unit: BaseUnit; note: string }[];
+  ingredients: { name: string; quantity: number | null; unit: BaseUnit; note: string; section?: string }[];
   steps: string[];
+  /** The part each step is for, in the same order as `steps`. */
+  stepSections?: string[];
 }

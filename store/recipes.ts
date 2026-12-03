@@ -32,13 +32,15 @@ export function toDraft(recipe: FullRecipe): RecipeDraft {
     fat_g: recipe.fat_g,
     copied_from_recipe_id: recipe.copied_from_recipe_id,
     source_url: recipe.source_url,
-    ingredients: recipe.ingredients.map(({ name, quantity, unit, note }) => ({
+    ingredients: recipe.ingredients.map(({ name, quantity, unit, note, section }) => ({
       name,
       quantity,
       unit,
       note,
+      section,
     })),
     steps: recipe.steps.map((step) => step.instruction),
+    stepSections: recipe.steps.map((step) => step.section),
   };
 }
 

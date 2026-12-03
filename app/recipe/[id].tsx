@@ -161,10 +161,17 @@ export default function RecipeDetail() {
             <Txt color="textMuted">None written down yet.</Txt>
           ) : (
             <View>
-              {recipe.ingredients.map((item) => {
+              {recipe.ingredients.map((item, index) => {
                 const inFridge = fridge.some((stock) => sameIngredient(stock.name, item.name));
+                const starts = item.section !== '' && item.section !== recipe.ingredients[index - 1]?.section;
                 return (
-                  <View key={item.id} style={[styles.line, { borderBottomColor: colors.border }]}>
+                  <View key={item.id}>
+                  {starts ? (
+                    <Txt variant="subheading" style={styles.part}>
+                      {item.section}
+                    </Txt>
+                  ) : null}
+                  <View style={[styles.line, { borderBottomColor: colors.border }]}>
                     <View style={styles.flex}>
                       <Txt>
                         {item.name}
@@ -183,6 +190,7 @@ export default function RecipeDetail() {
                       {formatQuantity(item.quantity, item.unit, system) || 'To taste'}
                     </Txt>
                   </View>
+                  </View>
                 );
               })}
             </View>
@@ -194,13 +202,20 @@ export default function RecipeDetail() {
             <Txt color="textMuted">None written down yet.</Txt>
           ) : (
             recipe.steps.map((step, index) => (
-              <View key={step.id} style={styles.step}>
-                <View style={[styles.number, { backgroundColor: colors.fill }]}>
-                  <Txt variant="button" color="onFill">
-                    {index + 1}
+              <View key={step.id}>
+                {step.section !== '' && step.section !== recipe.steps[index - 1]?.section ? (
+                  <Txt variant="subheading" style={styles.part}>
+                    {step.section}
                   </Txt>
+                ) : null}
+                <View style={styles.step}>
+                  <View style={[styles.number, { backgroundColor: colors.fill }]}>
+                    <Txt variant="button" color="onFill">
+                      {index + 1}
+                    </Txt>
+                  </View>
+                  <Txt style={styles.flex}>{step.instruction}</Txt>
                 </View>
-                <Txt style={styles.flex}>{step.instruction}</Txt>
               </View>
             ))
           )}
@@ -246,6 +261,7 @@ export default function RecipeDetail() {
 }
 
 const styles = StyleSheet.create({
+  part: { marginTop: 12, marginBottom: 4 },
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg },
   intro: { gap: spacing.sm },

@@ -127,6 +127,11 @@ for sync. `lib/planner.ts`, `lib/grocery.ts`, `lib/units.ts` and `lib/dietary.ts
   read from their schema.org recipe data. Sites that refuse a plain download open in Guiney's own browser
   instead. Photos are read on the phone with ML Kit and are not sent anywhere; this and Share need a real
   build, not Expo Go. Lines Guiney was unsure of say "Please check".
+- **Sections** such as "For the sauce" are kept on each ingredient and step (`section`, empty when a
+  recipe has none). Imports treat a short line that ends in ":", starts with "For"/"Para sa", or is in
+  capitals as a section. A line with no amount like "Salt, pepper & parsley" becomes one ingredient
+  per item, unless it offers a choice ("or") or a part is longer than three words. Groceries, the
+  planner and allergy checks ignore sections.
 - **Main dish** is the category for viands. It fits breakfast, lunch and dinner equally.
 - **Meals** hold any number of dishes. The generator plans a main dish first, then others of a
   different kind, up to "Dishes per meal" in Meal slots (2 for lunch and dinner, otherwise 1).
