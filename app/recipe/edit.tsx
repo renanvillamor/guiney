@@ -11,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { Card, FormScreen, Section } from '@/components/Screen';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { Txt } from '@/components/Txt';
-import type { ImportedLine } from '@/lib/ingredientLine';
+import { parseIngredient, type ImportedLine } from '@/lib/ingredientLine';
 import { pickPhoto } from '@/lib/photos';
 import { siteName } from '@/lib/recipeImport';
 import { editableNumber, parseQuantity, toBase, toDisplay, unitsForSystem, type InputUnit } from '@/lib/units';
@@ -57,6 +57,18 @@ function importedLine(line: ImportedLine, key: number, system: UnitSystem): Line
   const step = shown.quantity >= 100 ? 5 : shown.quantity >= 10 ? 1 : 0.05;
   const rounded = Math.round(shown.quantity / step) * step;
   return { ...base, quantity: editableNumber(rounded), unit: shown.unit };
+}
+
+/**
+ * A whole line pasted into an empty ingredient, such as "2 tbsp soy sauce, dark", is split
+ * into amount, unit, name and note. Typing is left alone.
+ */
+function splitPasted(line: Line, name: string, system: UnitSystem): Partial<Line> {
+  const pasted = name.length - line.name.length > 3 && line.quantity.trim() === '';
+  const read = pasted ? parseIngredient(name) : null;
+  if (!read || read.amount === null) return { name };
+  const { key: _key, ...split } = importedLine(read, line.key, system);
+  return split;
 }
 
 const asText = (value: number | null) => (value === null ? '' : String(value));
@@ -294,8 +306,8 @@ export default function EditRecipe() {
               <Input
                 label={`Ingredient ${index + 1}`}
                 value={line.name}
-                onChangeText={(name) => setLine(line.key, { name })}
-                placeholder="Ingredient"
+                onChangeText={(name) => setLine(line.key, splitPasted(line, name, system))}
+                placeholder="Ingredient, or paste “2 tbsp soy sauce”"
                 invalid={!!errors[`line-${line.key}`]}
                 style={styles.flex}
               />

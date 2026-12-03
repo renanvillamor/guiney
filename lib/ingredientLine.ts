@@ -16,26 +16,40 @@ export interface ImportedLine {
   sure: boolean;
 }
 
-const UNITS: [InputUnit, string][] = [
-  ['kg', 'kg|kgs|kilo|kilos|kilogram|kilograms'],
-  ['g', 'g|gr|gm|gms|gram|grams'],
-  ['fl oz', 'fl\\.? ?oz|fluid ounces?'],
-  ['oz', 'oz|ounce|ounces'],
-  ['lb', 'lb|lbs|pound|pounds'],
-  ['ml', 'ml|mls|millilit(?:er|re)s?'],
-  ['l', 'l|lit(?:er|re)s?|litro'],
-  ['tbsp', 'tbsp|tbsps|tbs|tablespoons?|kutsara|T(?=\\.? )'],
-  ['tsp', 'tsp|tsps|teaspoons?|kutsarita'],
-  ['cup', 'cups?|tasa|quarts?|qts?|pints?|pts?|gallons?'],
-  ['piece', 'pieces?|pcs?|piraso'],
+/** Ways of writing each unit, and how many of that unit one of them is. */
+const UNITS: [InputUnit, number, string][] = [
+  ['kg', 1, 'kgs?|kilos?|kilograms?|kilogramo'],
+  ['g', 1, 'g|grs?|grms?|gms?|grams?|gramo'],
+  ['fl oz', 1, 'fl\\.? ?oz|fluid ounces?'],
+  ['oz', 1, 'oz|ounces?'],
+  ['lb', 1, 'lbs?|pounds?'],
+  ['ml', 1, 'mls?|millilit(?:er|re)s?|cc'],
+  ['ml', 100, 'dl|decilit(?:er|re)s?'],
+  ['ml', 10, 'cl|centilit(?:er|re)s?'],
+  ['l', 1, 'l|lt|ltrs?|lit(?:er|re)s?|litro'],
+  ['tbsp', 1, 'tbsps?|tbls?|tblsps?|tbs|tb|tablespoons?|kutsara'],
+  ['tsp', 1, 'tsps?|teaspoons?|kutsarita'],
+  ['cup', 1, 'cups?|tasa'],
+  ['cup', 4, 'quarts?|qts?'],
+  ['cup', 2, 'pints?|pts?'],
+  ['cup', 16, 'gallons?|gal'],
+  ['piece', 1, 'pieces?|pcs?|piraso'],
+  ['piece', 12, 'doz|dozens?'],
 ];
+/**
+ * One letter is a unit only when a space follows it, so "t-bone" stays a name. Written as
+ * one letter, a capital T is a tablespoon and a small t a teaspoon.
+ */
+const LETTERS = '[tTcCkK](?=\\.?\\s)';
+/** How full the spoon is. It goes in the note. */
+const FULLNESS = 'heaping|heaped|level|rounded|scant|generous|good|big|small';
 
 /** Counted things that are not the food itself. They become the note. */
 const COUNTERS =
   'cloves?|sprigs?|stalks?|stems?|sticks?|slices?|heads?|bunch(?:es)?|bundles?|tali|ulo|butil|knobs?|thumbs?|leaves|handfuls?|pinch(?:es)?|dash(?:es)?|drops?|splash(?:es)?|drizzles?|bulbs?|ears?|fillets?|strips?|cubes?';
 /** Containers. "2 (400 ml) cans" is 800 ml. */
 const CONTAINERS =
-  'cans?|tins?|packs?|packets?|packages?|pkgs?|sachets?|jars?|bottles?|bags?|box(?:es)?|cartons?|tubs?|lata|pakete|bote';
+  'cans?|tins?|packs?|pks?|packets?|pkts?|packages?|pkgs?|sachets?|jars?|bottles?|btls?|bags?|box(?:es)?|cartons?|tubs?|lata|pakete|bote';
 const VAGUE = 'pinch(?:es)?|dash(?:es)?|drops?|splash(?:es)?|drizzles?|handfuls?';
 
 const VULGAR: Record<string, string> = {
@@ -50,8 +64,8 @@ const NUMBER_WORDS: Record<string, string> = {
 
 const NUM = '\\d+ \\d+/\\d+|\\d+/\\d+|\\d*\\.\\d+|\\d+';
 const RANGE = `(?:${NUM})(?: ?(?:-|to|or) ?(?:${NUM}))?`;
-const UNIT = UNITS.map(([, pattern]) => pattern).join('|');
-const MEASURE = new RegExp(`^(${RANGE}) ?(?:(${UNIT})\\b\\.?)?`, 'i');
+const UNIT = [...UNITS.map(([, , pattern]) => pattern), LETTERS].join('|');
+const MEASURE = new RegExp(`^(${RANGE}) ?(?:(?:(${FULLNESS}) )?(${UNIT})\\b\\.?)?`, 'i');
 const MEASURE_WITH_UNIT = new RegExp(`(${RANGE}) ?(${UNIT})\\b\\.?`, 'i');
 
 function tidyNumbers(text: string): string {
@@ -63,6 +77,10 @@ function tidyNumbers(text: string): string {
     .replace(/(\d),(\d{3})(?!\d)/g, '$1$2')
     .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/(\d) (?:&|and) (\d+\/\d+)/gi, '$1 $2')
+    // "1-1/2" is one and a half, not one to a half.
+    .replace(/(\d+) ?- ?(\d+)\/(\d+)/g, (all, whole: string, top: string, bottom: string) =>
+      Number(top) < Number(bottom) ? `${whole} ${top}/${bottom}` : all,
+    )
     .replace(/[–—−]/g, '-')
     .replace(/\s+/g, ' ')
     .trim();
@@ -88,18 +106,18 @@ function rangeEnd(text: string): number | null {
   return toNumber(text.split(/ ?(?:-|to|or) ?/i).at(-1) ?? '');
 }
 
-const unitOf = (text: string): InputUnit => {
-  if (text === 'T' || text === 'T.') return 'tbsp';
-  return UNITS.find(([, pattern]) => new RegExp(`^(?:${pattern})$`, 'i').test(text.replace(/\.$/, '')))?.[0] ?? 'piece';
-};
-
-/** Larger measures, counted in cups. */
-const IN_CUPS: [RegExp, number][] = [
-  [/^(?:quarts?|qts?)$/i, 4],
-  [/^(?:pints?|pts?)$/i, 2],
-  [/^gallons?$/i, 16],
-];
-const scale = (unit: string) => IN_CUPS.find(([pattern]) => pattern.test(unit))?.[1] ?? 1;
+/** The unit a written one stands for, and how many of it. */
+function unitInfo(written: string): [InputUnit, number] {
+  const text = written.replace(/\.$/, '');
+  if (text === 'T') return ['tbsp', 1];
+  if (text === 't') return ['tsp', 1];
+  if (/^c$/i.test(text)) return ['cup', 1];
+  if (/^k$/i.test(text)) return ['kg', 1];
+  const found = UNITS.find(([, , pattern]) => new RegExp(`^(?:${pattern})$`, 'i').test(text));
+  return found ? [found[0], found[1]] : ['piece', 1];
+}
+const unitOf = (written: string): InputUnit => unitInfo(written)[0];
+const scale = (written: string): number => unitInfo(written)[1];
 
 /** Words that describe a food but do not name one: "skin-on, bone-in chicken thighs". */
 const DESCRIBES = /^(?:(?:skin|bone)-(?:on|in)|skinless|boneless|fresh|dried|ripe|frozen|cooked|raw|large|small|medium|lean|unsalted|salted)$/i;
@@ -134,17 +152,18 @@ export function parseIngredient(raw: string): ImportedLine {
   const times = new RegExp(`^(\\d+) ?[x×] ?(${NUM}) ?(${UNIT})\\b\\.?`, 'i').exec(text);
   const found = times ? null : MEASURE.exec(text);
   // "7up" is a name, not seven of something.
-  const measure = found && !found[2] && /^[a-z]/i.test(text.slice(found[1]!.length)) ? null : found;
+  const measure = found && !found[3] && /^[a-z]/i.test(text.slice(found[1]!.length)) ? null : found;
   if (times) {
-    amount = Number(times[1]) * (toNumber(times[2]!) ?? 0) || null;
+    amount = Number(times[1]) * (toNumber(times[2]!) ?? 0) * scale(times[3]!) || null;
     unit = unitOf(times[3]!);
     notes.push(times[0]);
     text = text.slice(times[0].length).trim();
   } else if (measure) {
     amount = rangeEnd(measure[1]!);
-    if (amount !== null && measure[2]) amount *= scale(measure[2]);
+    if (amount !== null && measure[3]) amount *= scale(measure[3]);
     if (/-|to|or/i.test(measure[1]!.replace(/\d|\/|\./g, ''))) notes.push(measure[1]!.replace(/ ?- ?/, ' to '));
-    unit = measure[2] ? unitOf(measure[2]) : 'piece';
+    unit = measure[3] ? unitOf(measure[3]) : 'piece';
+    if (measure[2]) notes.push(measure[2]);
     text = text.slice(measure[0].length).trim();
 
     // "1/3 cup + 2 tbsp vinegar"
@@ -153,13 +172,13 @@ export function parseIngredient(raw: string): ImportedLine {
       const extra = toNumber(more[1]!);
       const extraUnit = unitOf(more[2]!);
       if (extra !== null && baseUnitOf(extraUnit) === baseUnitOf(unit)) {
-        amount += convert(extra, extraUnit, unit);
+        amount += convert(extra * scale(more[2]!), extraUnit, unit);
         text = text.slice(more[0].length).trim();
       }
     }
     // The same amount again in another system: "750 g / 1.5 lb", "2 lb or 900 g".
     const again = new RegExp(`^(?:/|\\||or) ?(?:${NUM}) ?(?:${UNIT})\\b\\.?`, 'i').exec(text);
-    if (measure[2] && again) text = text.slice(again[0].length).trim();
+    if (measure[3] && again) text = text.slice(again[0].length).trim();
   }
 
   // Brackets hold a second measure or a remark.
@@ -168,7 +187,7 @@ export function parseIngredient(raw: string): ImportedLine {
     const second = MEASURE_WITH_UNIT.exec(words);
     const secondUnit = second ? unitOf(second[2]!) : 'piece';
     if (second && secondUnit !== 'piece' && unit === 'piece') {
-      const size = rangeEnd(second[1]!);
+      const size = (rangeEnd(second[1]!) ?? 0) * scale(second[2]!) || null;
       const rest = text.replace(/\([^)]*\)?/g, ' ');
       if (size !== null && new RegExp(`\\b(?:${CONTAINERS})\\b`, 'i').test(rest)) {
         const count = amount ?? 1;
