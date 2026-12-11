@@ -37,7 +37,8 @@ export const CATEGORIES = [
   'side',
   'drink',
 ] as const;
-export type Category = (typeof CATEGORIES)[number];
+/** One of the built-in categories, or any name a household makes up. */
+export type Category = string;
 
 export interface Member extends BaseRow {
   name: string;

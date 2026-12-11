@@ -176,10 +176,12 @@ export default function RecipeDetail() {
                   ) : null}
                   <View style={[styles.line, { borderBottomColor: colors.border }]}>
                     <View style={styles.flex}>
-                      <Txt>
-                        {item.name}
-                        {item.note && item.quantity !== null ? <Txt color="textMuted">, {item.note}</Txt> : null}
-                      </Txt>
+                      <Txt>{item.name}</Txt>
+                      {item.note && item.quantity !== null ? (
+                        <Txt variant="caption" color="textMuted" style={styles.note}>
+                          {sentence(item.note)}
+                        </Txt>
+                      ) : null}
                       {inFridge ? (
                         <View style={styles.have}>
                           <Icon name="fridge-outline" size={14} color="secondary" />
@@ -269,6 +271,7 @@ const styles = StyleSheet.create({
   part: { marginTop: spacing.xl, marginBottom: spacing.xs },
   amount: { flexShrink: 1, textAlign: 'right', maxWidth: '45%' },
   flex: { flex: 1 },
+  note: { marginTop: 2 },
   content: { padding: spacing.lg, gap: spacing.lg },
   intro: { gap: spacing.sm },
   based: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },

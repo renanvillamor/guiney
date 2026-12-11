@@ -12,7 +12,7 @@ import { Guiney } from './Guiney';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './Txt';
 
-export const CATEGORY_ICONS: Record<Category, IconName> = {
+const PRESET_ICONS: Record<string, IconName> = {
   main: 'pot-mix',
   breakfast: 'egg-fried',
   lunch: 'rice',
@@ -23,6 +23,9 @@ export const CATEGORY_ICONS: Record<Category, IconName> = {
   side: 'carrot',
   drink: 'cup-outline',
 };
+
+/** Custom categories get a plain tag icon. */
+export const categoryIcon = (category: Category): IconName => PRESET_ICONS[category] ?? 'tag-outline';
 
 export const categoryLabel = (category: Category): string =>
   category === 'main' ? 'Main dish' : category.charAt(0).toUpperCase() + category.slice(1);
@@ -58,7 +61,7 @@ export function RecipePhoto({
           onError={() => setFailed(uri)}
         />
       ) : (
-        <Icon name={CATEGORY_ICONS[category]} size={Math.min(72, height * 0.45)} color="tileIcon" />
+        <Icon name={categoryIcon(category)} size={Math.min(72, height * 0.45)} color="tileIcon" />
       )}
     </View>
   );

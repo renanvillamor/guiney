@@ -117,7 +117,7 @@ describe('groceryListText', () => {
 
   it('lists what is left to buy in the chosen system', () => {
     const items = [item('Rice', 1500), item('Salt', null), item('Garlic', 20, true)];
-    expect(groceryListText(items, 'metric')).toBe('Grocery list from Guiney\n\n- Rice: 1.5 kg\n- Salt');
+    expect(groceryListText(items, 'metric')).toBe('Grocery list from Guiney\n\n- Rice: 1 ½ kg\n- Salt');
     expect(groceryListText(items, 'imperial')).toContain('- Rice: 3.31 lb');
   });
 

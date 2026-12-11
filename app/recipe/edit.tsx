@@ -6,7 +6,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
 import { Chip, ChipGroup, TagInput } from '@/components/Choice';
 import { Field, Input, QuantityInput, TextField } from '@/components/Fields';
-import { CATEGORY_ICONS, categoryLabel, RecipePhoto } from '@/components/Food';
+import { categoryIcon, categoryLabel, RecipePhoto } from '@/components/Food';
 import { Icon } from '@/components/Icon';
 import { Card, FormScreen, Section } from '@/components/Screen';
 import { Sheet, SheetRow } from '@/components/Sheet';
@@ -14,7 +14,7 @@ import { Txt } from '@/components/Txt';
 import { parseIngredient, type ImportedLine } from '@/lib/ingredientLine';
 import { pickPhoto } from '@/lib/photos';
 import { siteName } from '@/lib/recipeImport';
-import { editableNumber, parseQuantity, toBase, toDisplay, unitsForSystem, type InputUnit } from '@/lib/units';
+import { editableNumber, parseQuantity, plainFraction, toBase, toDisplay, unitsForSystem, type InputUnit } from '@/lib/units';
 import { useRecipes, useSettings } from '@/store';
 import { messageOf } from '@/store/account';
 import { isHeading, sectioned, withHeadings, type Row } from '@/lib/sections';
@@ -57,7 +57,8 @@ function importedLine(line: ImportedLine, key: number, system: UnitSystem): Line
   const shown = toDisplay(stored.quantity, stored.unit, system);
   // "905 g", not "907.18": nobody weighs that closely, and the original is shown below it.
   const step = shown.quantity >= 100 ? 5 : shown.quantity >= 10 ? 1 : 0.05;
-  const rounded = Math.round(shown.quantity / step) * step;
+  // A fraction such as 1/3 is kept as it is.
+  const rounded = plainFraction(shown.quantity) !== null ? shown.quantity : Math.round(shown.quantity / step) * step;
   return { ...base, quantity: editableNumber(rounded), unit: shown.unit };
 }
 
@@ -227,7 +228,7 @@ export default function EditRecipe() {
       cook_time_min: Math.round(number(numbers.cook) ?? 0),
       servings: Math.round(number(numbers.servings) ?? 1),
       tags,
-      category,
+      category: category.trim() === '' ? 'main' : category.trim(),
       cuisine: cuisine.trim(),
       calories: number(numbers.calories),
       protein_g: number(numbers.protein_g),
@@ -333,10 +334,10 @@ export default function EditRecipe() {
 
       <Field label="Category" hint="The planner uses this to match recipes to meals. A main dish fits breakfast, lunch and dinner.">
         <ChipGroup>
-          {CATEGORIES.map((option) => (
+          {[...CATEGORIES, ...(CATEGORIES.includes(category as never) ? [] : [category])].map((option) => (
             <Chip
               key={option}
-              icon={CATEGORY_ICONS[option]}
+              icon={categoryIcon(option)}
               label={categoryLabel(option)}
               selected={category === option}
               onPress={() => setCategory(option)}
@@ -344,6 +345,12 @@ export default function EditRecipe() {
           ))}
         </ChipGroup>
       </Field>
+      <TextField
+        label="Or make your own category"
+        value={CATEGORIES.includes(category as never) ? '' : category}
+        onChangeText={(text) => setCategory(text.trim() === '' && !CATEGORIES.includes(category as never) ? 'main' : text)}
+        placeholder="Holiday, Meal prep, Baon"
+      />
       <TextField label="Cuisine" value={cuisine} onChangeText={setCuisine} placeholder="Filipino" />
       <TagInput label="Tags" placeholder="quick, party" values={tags} onChange={setTags} />
 

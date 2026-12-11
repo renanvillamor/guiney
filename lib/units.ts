@@ -121,18 +121,37 @@ function asDecimal(value: number, digits: number): string {
   return String(Number(value.toFixed(digits)));
 }
 
-function asFraction(value: number): string {
+const PLAIN: Record<string, string> = {
+  '⅛': '1/8', '¼': '1/4', '⅓': '1/3', '⅜': '3/8', '½': '1/2', '⅝': '5/8', '⅔': '2/3', '¾': '3/4', '⅞': '7/8',
+};
+
+/** A whole number plus, maybe, a known fraction, when the value is close to one. */
+function splitFraction(value: number): { whole: number; glyph: string | null } | null {
   const whole = Math.floor(value + 0.02);
   const rest = value - whole;
-  if (Math.abs(rest) < 0.04) return String(whole);
+  if (Math.abs(rest) < 0.04) return { whole, glyph: null };
   const match = FRACTIONS.find(([amount]) => Math.abs(rest - amount) < 0.04);
-  if (!match) return asDecimal(value, 1);
-  return whole === 0 ? match[1] : `${whole} ${match[1]}`;
+  return match ? { whole, glyph: match[1] } : null;
+}
+
+function asFraction(value: number, decimals = 1): string {
+  const parts = splitFraction(value);
+  if (!parts) return asDecimal(value, decimals);
+  if (!parts.glyph) return String(parts.whole);
+  return parts.whole === 0 ? parts.glyph : `${parts.whole} ${parts.glyph}`;
+}
+
+/** "1/3" or "1 1/2" for a value that is a fraction, else null. */
+export function plainFraction(value: number): string | null {
+  const parts = splitFraction(value);
+  if (!parts?.glyph) return null;
+  return parts.whole === 0 ? PLAIN[parts.glyph]! : `${parts.whole} ${PLAIN[parts.glyph]}`;
 }
 
 /** Numbers only, e.g. "1.25" or "1 ½". Never rounds a real amount down to zero. */
 export function formatNumber(value: number, unit: InputUnit): string {
-  if (unit === 'kg' || unit === 'l' || unit === 'lb') return asDecimal(value, 2);
+  if (unit === 'lb') return asDecimal(value, 2);
+  if (unit === 'kg' || unit === 'l') return value < 0.1 ? asDecimal(value, 2) : asFraction(value, 2);
   if (unit === 'g' || unit === 'ml') return asDecimal(value, value < 10 ? 1 : 0);
   if (unit === 'oz' || unit === 'fl oz') return asDecimal(value, value < 0.1 ? 2 : 1);
   return value < 0.1 ? asDecimal(value, 2) : asFraction(value);
@@ -157,7 +176,10 @@ export function formatQuantity(
 
 /** Accepts "1.5", "1,5", "1/2" and "1 1/2". Returns null for blank or invalid input. */
 export function parseQuantity(input: string): number | null {
-  const text = input.trim().replace(',', '.');
+  const text = input
+    .trim()
+    .replace(/(d)?s*([⅛¼⅓⅜½⅝⅔¾⅞])/, (_, whole: string | undefined, glyph: string) => `${whole ? `${whole} ` : ''}${PLAIN[glyph]}`)
+    .replace(',', '.');
   const mixed = /^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(text);
   if (mixed) {
     const [, whole, top, bottom] = mixed;
@@ -171,5 +193,7 @@ export function parseQuantity(input: string): number | null {
 
 /** A plain-decimal string for pre-filling a text input. */
 export function editableNumber(value: number): string {
+  const fraction = value >= 0.1 ? plainFraction(value) : null;
+  if (fraction !== null) return fraction;
   return asDecimal(value, 2) === '0' ? asDecimal(value, 4) : asDecimal(value, 2);
 }

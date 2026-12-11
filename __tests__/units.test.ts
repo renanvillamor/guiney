@@ -71,7 +71,7 @@ describe('display', () => {
   });
 
   it('formats for reading', () => {
-    expect(formatQuantity(1250, 'g', 'metric')).toBe('1.25 kg');
+    expect(formatQuantity(1250, 'g', 'metric')).toBe('1 ¼ kg');
     expect(formatQuantity(15, 'ml', 'metric')).toBe('15 ml');
     expect(formatQuantity(1, 'piece', 'metric')).toBe('1 pc');
     expect(formatQuantity(3, 'piece', 'imperial')).toBe('3 pcs');

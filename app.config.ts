@@ -6,7 +6,7 @@ const config: ExpoConfig = {
   name: 'Guiney',
   slug: 'guiney',
   scheme: 'guiney',
-  version: '1.1.4',
+  version: '1.2.0',
   orientation: 'portrait',
   platforms: ['android'],
   icon: './assets/images/logo.png',
@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   android: {
     package: 'com.amawachoya.guiney',
     // Raise with every release.
-    versionCode: 6,
+    versionCode: 7,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
       backgroundColor: CREAM,

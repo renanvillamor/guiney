@@ -18,7 +18,7 @@ import type {
 } from '@/types/models';
 
 import { IconButton } from './Button';
-import { CATEGORY_ICONS, RecipePhoto } from './Food';
+import { categoryIcon, RecipePhoto } from './Food';
 import { Icon } from './Icon';
 import { Card } from './Screen';
 import { Sheet, SheetRow } from './Sheet';
@@ -99,7 +99,7 @@ export function MealCard({
   return (
     <Card padded={false}>
       <View style={styles.head}>
-        <Icon name={CATEGORY_ICONS[categoriesForSlot(slot.name)[0] ?? 'dinner']} size={20} color="accentText" />
+        <Icon name={categoryIcon(categoriesForSlot(slot.name)[0] ?? 'dinner')} size={20} color="accentText" />
         <Txt variant="heading" style={styles.flex} numberOfLines={1}>
           {slot.name}
         </Txt>

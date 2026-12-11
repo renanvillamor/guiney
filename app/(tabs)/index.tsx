@@ -7,7 +7,7 @@ import { Chip, ChipGroup } from '@/components/Choice';
 import { AddRecipeSheet } from '@/components/AddRecipe';
 import { EmptyState } from '@/components/EmptyState';
 import { Input } from '@/components/Fields';
-import { CATEGORY_ICONS, categoryLabel, Meta, RecipePhoto } from '@/components/Food';
+import { categoryIcon, categoryLabel, Meta, RecipePhoto } from '@/components/Food';
 import { Icon } from '@/components/Icon';
 import { Section, TabScreen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
@@ -32,6 +32,24 @@ const PREP_LIMITS = [10, 15, 30, 60];
 /** Recipes Guiney came with keep the seed's date, even after they are edited. */
 const isStarter = (recipe: FullRecipe) => recipe.created_at === SEED_STAMP;
 type ListRow = FullRecipe | { heading: string };
+
+/** The built-in categories in their usual order, then any the household made up. */
+const categoriesOf = (list: FullRecipe[]): Category[] => {
+  const used = new Set(list.map((recipe) => recipe.category));
+  const custom = [...used].filter((c) => !CATEGORIES.includes(c as never)).sort();
+  return [...CATEGORIES.filter((c) => used.has(c)), ...custom];
+};
+
+const byTitle = (list: FullRecipe[]) =>
+  [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+
+/** A heading per category, with that category's recipes under it. */
+function byCategory(list: FullRecipe[], all: FullRecipe[]): ListRow[] {
+  return categoriesOf(all).flatMap((category) => {
+    const group = byTitle(list.filter((recipe) => recipe.category === category));
+    return group.length > 0 ? [{ heading: categoryLabel(category) }, ...group] : [];
+  });
+}
 
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter((other) => other !== value) : [...list, value];
@@ -67,10 +85,11 @@ export default function Recipes() {
   // The household's own recipes come first; the starter ones Guiney came with follow.
   const own = shown.filter((recipe) => !isStarter(recipe));
   const starters = shown.filter(isStarter);
-  const rows: ListRow[] =
-    own.length > 0 && starters.length > 0
-      ? [{ heading: 'Your recipes' }, ...own, { heading: 'Starter recipes' }, ...starters]
-      : [...own, ...starters];
+  const rows: ListRow[] = [
+    ...byCategory(own, recipes),
+    ...(own.length > 0 && starters.length > 0 ? [{ heading: 'Starter recipes' }] : []),
+    ...byTitle(starters),
+  ];
   const cuisines = [...new Set(recipes.map((r) => r.cuisine).filter(Boolean))].sort();
   const tags = [...new Set(recipes.flatMap((r) => r.tags))].sort();
   const extra = filters.cuisines.length + filters.tags.length + (filters.maxPrep ? 1 : 0);
@@ -107,11 +126,11 @@ export default function Recipes() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chips}
             keyboardShouldPersistTaps="handled">
-            {CATEGORIES.filter((category) => recipes.some((r) => r.category === category)).map(
+            {categoriesOf(recipes).map(
               (category) => (
                 <Chip
                   key={category}
-                  icon={CATEGORY_ICONS[category]}
+                  icon={categoryIcon(category)}
                   label={categoryLabel(category)}
                   selected={filters.category === category}
                   onPress={() =>
