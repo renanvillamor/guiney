@@ -142,6 +142,7 @@ export function MealCard({
                 <RecipePhoto
                   uri={recipe.photo_uri}
                   category={recipe.category}
+                  icon={recipe.icon}
                   width={44}
                   height={44}
                   rounded={radius.sm}

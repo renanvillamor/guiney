@@ -10,7 +10,7 @@ describe('schema', () => {
   it('migrates once and can be run again', async () => {
     const { db } = await testDatabase();
     await migrate(db);
-    expect(await db.first('PRAGMA user_version')).toEqual({ user_version: 5 });
+    expect(await db.first('PRAGMA user_version')).toEqual({ user_version: 6 });
   });
 
   it('turns sample viands into main dishes on upgrade, but not edited ones', async () => {
@@ -22,6 +22,7 @@ describe('schema', () => {
     const draftOf = sampleDrafts().find((d) => d.title === 'Tinolang manok')!;
     await repos.recipes.update(tinola.id, { ...draftOf, category: 'soup' });
     await db.tx(async (sql) => {
+      await sql.run('ALTER TABLE recipes DROP COLUMN icon');
       await sql.run('ALTER TABLE recipes DROP COLUMN source_url');
       await sql.run('ALTER TABLE recipe_ingredients DROP COLUMN section');
       await sql.run('ALTER TABLE recipe_steps DROP COLUMN section');
@@ -42,6 +43,7 @@ describe('schema', () => {
     }
     await db.tx(async (sql) => {
       await sql.run('ALTER TABLE meal_slots DROP COLUMN dishes');
+      await sql.run('ALTER TABLE recipes DROP COLUMN icon');
       await sql.run('ALTER TABLE recipes DROP COLUMN source_url');
       await sql.run('ALTER TABLE recipe_ingredients DROP COLUMN section');
       await sql.run('ALTER TABLE recipe_steps DROP COLUMN section');

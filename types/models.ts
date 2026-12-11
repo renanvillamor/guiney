@@ -70,6 +70,8 @@ export interface Recipe extends BaseRow {
   copied_from_recipe_id: string | null;
   /** The web page it was imported from. */
   source_url: string | null;
+  /** A preset icon name, or null for the category's. */
+  icon: string | null;
 }
 
 export interface RecipeIngredient extends BaseRow {
@@ -168,6 +170,7 @@ export interface RecipeDraft {
   copied_from_recipe_id: string | null;
   /** The web page it was imported from. */
   source_url: string | null;
+  icon: string | null;
   ingredients: { name: string; quantity: number | null; unit: BaseUnit; note: string; section?: string }[];
   steps: string[];
   /** The part each step is for, in the same order as `steps`. */

@@ -257,7 +257,7 @@ function RecipeRow({ recipe, members }: { recipe: FullRecipe; members: Member[] 
           borderColor: colors.border,
         },
       ]}>
-      <RecipePhoto uri={recipe.photo_uri} category={recipe.category} width={92} height={92} />
+      <RecipePhoto uri={recipe.photo_uri} category={recipe.category} icon={recipe.icon} width={92} height={92} />
       <View style={styles.text}>
         <Txt variant="subheading" numberOfLines={2}>
           {recipe.title}

@@ -62,6 +62,7 @@ export const COLUMNS: Schema = {
     fat_g: 'number',
     copied_from_recipe_id: 'text',
     source_url: 'text',
+    icon: 'text',
   },
   recipe_ingredients: {
     recipe_id: 'text',

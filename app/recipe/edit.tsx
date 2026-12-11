@@ -4,9 +4,9 @@ import { useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button, IconButton } from '@/components/Button';
-import { Chip, ChipGroup, TagInput } from '@/components/Choice';
+import { Chip, ChipGroup, IconChip, TagInput } from '@/components/Choice';
 import { Field, Input, QuantityInput, TextField } from '@/components/Fields';
-import { categoryIcon, categoryLabel, RecipePhoto } from '@/components/Food';
+import { categoryIcon, categoryLabel, RECIPE_ICONS, RecipePhoto } from '@/components/Food';
 import { Icon } from '@/components/Icon';
 import { Card, FormScreen, Section } from '@/components/Screen';
 import { Sheet, SheetRow } from '@/components/Sheet';
@@ -125,6 +125,7 @@ export default function EditRecipe() {
   const [category, setCategory] = useState<Category>(existing?.category ?? from?.category ?? 'main');
   // What was typed for a category of their own; saved ones come back as chips.
   const [custom, setCustom] = useState('');
+  const [icon, setIcon] = useState<string | null>(existing?.icon ?? null);
   const [cuisine, setCuisine] = useState(existing?.cuisine ?? from?.cuisine ?? '');
   const [tags, setTags] = useState(existing?.tags ?? []);
   const [nutrition, setNutrition] = useState({
@@ -239,6 +240,7 @@ export default function EditRecipe() {
       fat_g: number(numbers.fat_g),
       copied_from_recipe_id: existing?.copied_from_recipe_id ?? null,
       source_url: source,
+      icon,
       ingredients: filled.map((line) => {
         const amount = parseQuantity(line.quantity);
         const base = toBase(amount ?? 1, line.unit);
@@ -305,7 +307,7 @@ export default function EditRecipe() {
         </Card>
       ) : null}
       <View style={styles.photo}>
-        <RecipePhoto uri={photo} category={category} width="100%" height={180} rounded={radius.lg} />
+        <RecipePhoto uri={photo} category={category} icon={icon} width="100%" height={180} rounded={radius.lg} />
         <Button
           kind="tint"
           icon="camera-outline"
@@ -360,6 +362,20 @@ export default function EditRecipe() {
         }}
         placeholder="Holiday, Meal prep, Baon"
       />
+      <Field label="Icon" hint="Shown when the recipe has no photo.">
+        <ChipGroup>
+          <Chip label="Automatic" selected={icon === null} onPress={() => setIcon(null)} />
+          {RECIPE_ICONS.map((name) => (
+            <IconChip
+              key={name}
+              icon={name}
+              label={name.replace(/-outline$/, '').replace(/-/g, ' ')}
+              selected={icon === name}
+              onPress={() => setIcon(name)}
+            />
+          ))}
+        </ChipGroup>
+      </Field>
       <TextField label="Cuisine" value={cuisine} onChangeText={setCuisine} placeholder="Filipino" />
       <TagInput
         label="Tags"

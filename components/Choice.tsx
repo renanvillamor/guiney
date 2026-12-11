@@ -46,6 +46,37 @@ export function Chip({
   );
 }
 
+/** A chip that is only a picture, such as one icon among many. */
+export function IconChip({
+  icon,
+  label,
+  selected,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.iconChip,
+        {
+          backgroundColor: selected || pressed ? colors.primaryTint : colors.surface,
+          borderColor: selected ? colors.primary : colors.border,
+        },
+      ]}>
+      <Icon name={icon} size={24} color={selected ? 'accentText' : 'textMuted'} />
+    </Pressable>
+  );
+}
+
 export function ChipGroup({ children }: { children: React.ReactNode }) {
   return <View style={styles.group}>{children}</View>;
 }
@@ -176,6 +207,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: spacing.md + 2,
     borderRadius: radius.pill,
+    borderWidth: 1.5,
+  },
+  iconChip: {
+    width: TOUCH,
+    height: TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
     borderWidth: 1.5,
   },
   segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 4, gap: 4 },

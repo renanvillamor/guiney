@@ -102,6 +102,7 @@ export default function RecipeDetail() {
         <RecipePhoto
           uri={recipe.photo_uri}
           category={recipe.category}
+          icon={recipe.icon}
           width="100%"
           height={recipe.photo_uri ? 240 : 140}
           rounded={radius.lg}

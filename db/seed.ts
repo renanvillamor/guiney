@@ -324,6 +324,7 @@ export function sampleDrafts(): RecipeDraft[] {
     fat_g: sample.nutrition[3],
     copied_from_recipe_id: null,
     source_url: null,
+    icon: null,
     ingredients: sample.ingredients.map(([name, quantity, unit, note = '']) => ({
       name,
       quantity,

@@ -131,6 +131,8 @@ const MIGRATIONS: string[] = [
   ALTER TABLE recipe_ingredients ADD COLUMN section TEXT NOT NULL DEFAULT '';
   ALTER TABLE recipe_steps ADD COLUMN section TEXT NOT NULL DEFAULT '';
   `,
+  // An icon chosen for the recipe; null means its category's.
+  'ALTER TABLE recipes ADD COLUMN icon TEXT',
 ];
 
 export async function migrate(db: Database): Promise<void> {

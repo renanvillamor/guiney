@@ -24,8 +24,20 @@ const PRESET_ICONS: Record<string, IconName> = {
   drink: 'cup-outline',
 };
 
-/** Custom categories get a plain tag icon. */
-export const categoryIcon = (category: Category): IconName => PRESET_ICONS[category] ?? 'tag-outline';
+/** Custom categories get the pot, like a main dish. */
+export const categoryIcon = (category: Category): IconName => PRESET_ICONS[category] ?? 'pot-mix';
+
+/** Icons a recipe can be given in place of its category's. */
+export const RECIPE_ICONS: IconName[] = [
+  'pot-mix', 'pot-steam-outline', 'rice', 'food-drumstick-outline', 'fish', 'egg-fried', 'noodles',
+  'pasta', 'pizza', 'hamburger', 'food-steak', 'food-turkey', 'food-croissant', 'carrot', 'leaf', 'food-apple-outline',
+  'bread-slice-outline', 'cupcake', 'cake-variant-outline', 'ice-cream', 'cup-outline', 'coffee-outline',
+  'pot-steam', 'bowl-mix-outline', 'baguette', 'cookie-outline', 'taco', 'sausage',
+];
+
+/** The icon chosen for a recipe, or its category's. */
+export const recipeIcon = (icon: string | null | undefined, category: Category): IconName =>
+  (RECIPE_ICONS as string[]).includes(icon ?? '') ? (icon as IconName) : categoryIcon(category);
 
 export const categoryLabel = (category: Category): string =>
   category === 'main' ? 'Main dish' : category.charAt(0).toUpperCase() + category.slice(1);
@@ -34,12 +46,15 @@ export const categoryLabel = (category: Category): string =>
 export function RecipePhoto({
   uri,
   category,
+  icon = null,
   width,
   height,
   rounded = radius.md,
 }: {
   uri: string | null;
   category: Category;
+  /** Chosen for the recipe; the category's shows when there is none. */
+  icon?: string | null;
   width: DimensionValue;
   height: number;
   rounded?: number;
@@ -61,7 +76,7 @@ export function RecipePhoto({
           onError={() => setFailed(uri)}
         />
       ) : (
-        <Icon name={categoryIcon(category)} size={Math.min(72, height * 0.45)} color="tileIcon" />
+        <Icon name={recipeIcon(icon, category)} size={Math.min(72, height * 0.45)} color="tileIcon" />
       )}
     </View>
   );

@@ -29,6 +29,7 @@ export function recipe(
   return {
     ...base,
     id,
+    icon: null,
     title: id,
     description: '',
     photo_uri: null,

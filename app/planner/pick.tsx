@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Input } from '@/components/Fields';
-import { categoryIcon, categoryLabel, ExpiryBadge } from '@/components/Food';
+import { categoryLabel, recipeIcon, ExpiryBadge } from '@/components/Food';
 import { Icon, type IconName } from '@/components/Icon';
 import { Txt } from '@/components/Txt';
 import { daysAgo, weekday } from '@/lib/dates';
@@ -97,7 +97,7 @@ export default function PickDishes() {
     key: recipe.id,
     name: recipe.title,
     detail: `${categoryLabel(recipe.category)}, ${recipe.prep_time_min + recipe.cook_time_min} min`,
-    icon: categoryIcon(recipe.category),
+    icon: recipeIcon(recipe.icon, recipe.category),
     expiry: null,
     allergy: allergyFor(recipe),
     diet: dietFor(recipe),
