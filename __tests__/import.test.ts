@@ -344,3 +344,16 @@ describe('photo layout', () => {
     expect(readingOrder([box('Soup', 0, 0)])).toBe('Soup');
   });
 });
+
+describe('amount written after the name', () => {
+  it.each([
+    ['Mayonnaise - 1 cup', 'Mayonnaise', 1, 'cup'],
+    ['Mayonnaise – 1 cup', 'Mayonnaise', 1, 'cup'],
+    ['Soy sauce: 2 tbsp', 'Soy sauce', 2, 'tbsp'],
+    ['Cheese - 1/2 cup, grated', 'Cheese', 0.5, 'cup'],
+    ['Eggs - 3', 'Eggs', 3, 'piece'],
+  ])('%s', (text, name, amount, unit) => {
+    const line = parseIngredient(text);
+    expect([line.name, line.amount, line.unit]).toEqual([name, amount, unit]);
+  });
+});

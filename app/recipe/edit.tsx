@@ -11,6 +11,7 @@ import { Icon } from '@/components/Icon';
 import { Card, FormScreen, Section } from '@/components/Screen';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { Txt } from '@/components/Txt';
+import { allCategories } from '@/lib/categories';
 import { parseIngredient, type ImportedLine } from '@/lib/ingredientLine';
 import { pickPhoto } from '@/lib/photos';
 import { siteName } from '@/lib/recipeImport';
@@ -21,7 +22,7 @@ import { isHeading, sectioned, withHeadings, type Row } from '@/lib/sections';
 import { useImportDraft } from '@/store/importDraft';
 import { radius, spacing } from '@/theme/spacing';
 import { fonts } from '@/theme/typography';
-import { CATEGORIES, type Category, type UnitSystem } from '@/types/models';
+import { type Category, type UnitSystem } from '@/types/models';
 
 interface Line {
   key: number;
@@ -122,6 +123,8 @@ export default function EditRecipe() {
   const [cook, setCook] = useState(existing ? String(existing.cook_time_min) : asText(from?.cook ?? null));
   const [servings, setServings] = useState(String(existing?.servings ?? from?.servings ?? 4));
   const [category, setCategory] = useState<Category>(existing?.category ?? from?.category ?? 'main');
+  // What was typed for a category of their own; saved ones come back as chips.
+  const [custom, setCustom] = useState('');
   const [cuisine, setCuisine] = useState(existing?.cuisine ?? from?.cuisine ?? '');
   const [tags, setTags] = useState(existing?.tags ?? []);
   const [nutrition, setNutrition] = useState({
@@ -334,25 +337,38 @@ export default function EditRecipe() {
 
       <Field label="Category" hint="The planner uses this to match recipes to meals. A main dish fits breakfast, lunch and dinner.">
         <ChipGroup>
-          {[...CATEGORIES, ...(CATEGORIES.includes(category as never) ? [] : [category])].map((option) => (
+          {allCategories(recipes).map((option) => (
             <Chip
               key={option}
               icon={categoryIcon(option)}
               label={categoryLabel(option)}
               selected={category === option}
-              onPress={() => setCategory(option)}
+              onPress={() => {
+                setCategory(option);
+                setCustom('');
+              }}
             />
           ))}
         </ChipGroup>
       </Field>
       <TextField
         label="Or make your own category"
-        value={CATEGORIES.includes(category as never) ? '' : category}
-        onChangeText={(text) => setCategory(text.trim() === '' && !CATEGORIES.includes(category as never) ? 'main' : text)}
+        value={custom}
+        onChangeText={(text) => {
+          setCustom(text);
+          setCategory(text.trim() === '' ? 'main' : text);
+        }}
         placeholder="Holiday, Meal prep, Baon"
       />
       <TextField label="Cuisine" value={cuisine} onChangeText={setCuisine} placeholder="Filipino" />
-      <TagInput label="Tags" placeholder="quick, party" values={tags} onChange={setTags} />
+      <TagInput
+        label="Tags"
+        hint="Tags you used on other recipes are below. Tap one to add it."
+        placeholder="quick, party"
+        values={tags}
+        onChange={setTags}
+        suggestions={[...new Set(recipes.flatMap((recipe) => recipe.tags))].sort()}
+      />
 
       <Section title="Ingredients" hint="Leave the amount blank for “to taste”.">
         {lines.map((line) => {

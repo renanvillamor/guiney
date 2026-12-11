@@ -70,6 +70,22 @@ const UNIT = [...UNITS.map(([, , pattern]) => pattern), LETTERS].join('|');
 const MEASURE = new RegExp(`^(${RANGE}) ?(?:(?:(${FULLNESS}) )?(${UNIT})\\b\\.?)?`, 'i');
 const MEASURE_WITH_UNIT = new RegExp(`(${RANGE}) ?(${UNIT})\\b\\.?`, 'i');
 
+/** "Mayonnaise - 1 cup" and "Mayonnaise: 1 cup" are "1 cup Mayonnaise". */
+const AMOUNT_LAST = new RegExp(
+  `^(\\D.*?)(?:\\s+[-–—]\\s*|\\s*:\\s*)((?:${NUM})(?: ?(?:${UNIT})\\b\\.?)?)(?=$|[\\s,;(])(.*)$`,
+  'i',
+);
+/** The same, for telling an ingredient from other lines: it must have a unit ("Serves: 4" is not one). */
+const UNIT_LAST = new RegExp(
+  `^(\\D.*?)(?:\\s+[-–—]\\s*|\\s*:\\s*)((?:${NUM}) ?(?:${UNIT})\\b\\.?)(?=$|[\\s,;(])(.*)$`,
+  'i',
+);
+function amountFirst(text: string, needUnit = false): string {
+  const found = (needUnit ? UNIT_LAST : AMOUNT_LAST).exec(text);
+  if (!found) return text;
+  return `${found[2]} ${found[1]!.trim()}${found[3]}`.replace(/\s+/g, ' ').trim();
+}
+
 function tidyNumbers(text: string): string {
   return text
     .replace(/[⁄∕]/g, '/')
@@ -137,6 +153,7 @@ export function parseIngredient(raw: string): ImportedLine {
       .replace(/\(?\b(?:see )?notes? \d+\)?/gi, '')
       .replace(/\(\s*see notes?\s*\)/gi, ''),
   );
+  text = amountFirst(text);
   text = text.replace(/^(\p{L}+)\b/u, (word) => NUMBER_WORDS[word.toLowerCase()] ?? word);
   text = text.replace(/^an? (?=\p{L})/iu, '1 ').replace(/^(\d+) dozen\b/i, (_, n: string) => String(Number(n) * 12));
 
@@ -304,7 +321,7 @@ export function sectionName(line: string): string | null {
 
 /** Does this line start the way ingredients do? */
 export function looksLikeIngredient(line: string): boolean {
-  const text = splitFraction(tidyNumbers(line.replace(/^[\s•·*▢□☐◦‣\-–]+(?=\S)/, '')));
+  const text = amountFirst(splitFraction(tidyNumbers(line.replace(/^[\s•·*▢□☐◦‣\-–]+(?=\S)/, ''))), true);
   if (text.length > 90 || /[.!?]\s+\p{Lu}/u.test(text)) return false;
   if (new RegExp(`^(?:${NUM})\\s?(?:${UNIT}|${COUNTERS}|${CONTAINERS})\\b`, 'i').test(text)) return true;
   if (/^\d+[.)]\s/.test(text)) return false;

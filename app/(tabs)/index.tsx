@@ -13,12 +13,13 @@ import { Section, TabScreen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { Txt } from '@/components/Txt';
 import { SEED_STAMP } from '@/db/seed';
+import { categoriesOf } from '@/lib/categories';
 import { allergyWarnings } from '@/lib/dietary';
 import { normalizeName } from '@/lib/ingredients';
 import { useHousehold, useRecipes } from '@/store';
 import { radius, spacing } from '@/theme/spacing';
 import { useColors } from '@/theme/ThemeProvider';
-import { CATEGORIES, type Category, type FullRecipe, type Member } from '@/types/models';
+import { type Category, type FullRecipe, type Member } from '@/types/models';
 
 interface Filters {
   category: Category | null;
@@ -32,13 +33,6 @@ const PREP_LIMITS = [10, 15, 30, 60];
 /** Recipes Guiney came with keep the seed's date, even after they are edited. */
 const isStarter = (recipe: FullRecipe) => recipe.created_at === SEED_STAMP;
 type ListRow = FullRecipe | { heading: string };
-
-/** The built-in categories in their usual order, then any the household made up. */
-const categoriesOf = (list: FullRecipe[]): Category[] => {
-  const used = new Set(list.map((recipe) => recipe.category));
-  const custom = [...used].filter((c) => !CATEGORIES.includes(c as never)).sort();
-  return [...CATEGORIES.filter((c) => used.has(c)), ...custom];
-};
 
 const byTitle = (list: FullRecipe[]) =>
   [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
@@ -284,6 +278,22 @@ function RecipeRow({ recipe, members }: { recipe: FullRecipe; members: Member[] 
             {recipe.cuisine}
           </Txt>
         ) : null}
+        {recipe.tags.length > 0 ? (
+          <View style={styles.tags}>
+            {recipe.tags.slice(0, 3).map((tag) => (
+              <View key={tag} style={[styles.tag, { backgroundColor: colors.primaryTint }]}>
+                <Txt variant="caption" numberOfLines={1}>
+                  {tag}
+                </Txt>
+              </View>
+            ))}
+            {recipe.tags.length > 3 ? (
+              <Txt variant="caption" color="textMuted">
+                +{recipe.tags.length - 3}
+              </Txt>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -306,6 +316,8 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, gap: 4 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  tag: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2, maxWidth: 110 },
   warning: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sheet: { paddingHorizontal: spacing.md, gap: spacing.lg },
 });

@@ -91,10 +91,13 @@ export function TagInput({
   placeholder,
   values,
   onChange,
+  suggestions = [],
 }: {
   label: string;
   hint?: string;
   placeholder: string;
+  /** Tags used before, offered for one tap. */
+  suggestions?: string[];
   values: string[];
   onChange: (values: string[]) => void;
 }) {
@@ -115,6 +118,10 @@ export function TagInput({
     if (fresh.length > 0) onChange([...values, ...fresh]);
     setText('');
   };
+
+  const unused = suggestions.filter(
+    (tag) => !values.some((value) => value.toLowerCase() === tag.toLowerCase()),
+  );
 
   return (
     <Field label={label} hint={hint}>
@@ -148,6 +155,13 @@ export function TagInput({
         />
         <IconButton icon="plus" label={`Add to ${label}`} onPress={add} color="accentText" />
       </View>
+      {unused.length > 0 ? (
+        <View style={styles.group}>
+          {unused.map((tag) => (
+            <Chip key={tag} label={tag} onPress={() => onChange([...values, tag])} />
+          ))}
+        </View>
+      ) : null}
     </Field>
   );
 }
